@@ -1,0 +1,13 @@
+{
+  "name": "savore/recipe-sharing-system",
+  "description": "Savore recipe sharing app",
+  "type": "project",
+  "require": {
+    "php": "^8.2",
+    "phpmailer/phpmailer": "^6.10"
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true
+  }
+}

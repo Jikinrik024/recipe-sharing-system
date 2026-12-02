@@ -8,6 +8,11 @@ function handle_api(string $path, string $method, PDO $pdo): void {
         elseif ($path === 'auth/login' && $method === 'POST') login($pdo);
         elseif ($path === 'auth/logout' && $method === 'POST') { require_csrf(); logout(); }
         elseif ($path === 'auth/me' && $method === 'GET') me($pdo);
+        elseif ($path === 'auth/email' && $method === 'POST') update_account_email($pdo);
+        elseif ($path === 'auth/email/resend-verification' && $method === 'POST') resend_verification_email($pdo);
+        elseif ($path === 'auth/email/verify' && $method === 'POST') verify_email($pdo);
+        elseif ($path === 'auth/password-reset/request' && $method === 'POST') request_password_reset($pdo);
+        elseif ($path === 'auth/password-reset/complete' && $method === 'POST') complete_password_reset($pdo);
         elseif ($path === 'recipes' && $method === 'GET') list_recipes($pdo);
         elseif ($path === 'recipes' && $method === 'POST') create_recipe($pdo);
         elseif ($path === 'meta/categories' && $method === 'GET') list_metadata($pdo, 'categories');

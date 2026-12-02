@@ -6,6 +6,7 @@
     <label>Username<input id="username" autocomplete="username" required></label>
     <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
     <button>Log in</button>
+    <p><a href="<?= url('/forgot-password') ?>">Forgot your password?</a></p>
     <p>New here? <a href="<?= url('/register') ?>">Create an account</a></p>
   </form>
 </main>

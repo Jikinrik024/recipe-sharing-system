@@ -132,6 +132,10 @@ select {
   color: #9e2d20;
 }
 
+.success {
+  color: #28613d;
+}
+
 .approval-notice {
   padding: 14px;
   border: 1px solid var(--line);

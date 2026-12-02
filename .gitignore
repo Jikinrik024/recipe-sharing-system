@@ -1,3 +1,4 @@
 config/local.php
+vendor/
 public/uploads/*
 !public/uploads/.htaccess

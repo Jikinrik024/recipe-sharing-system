@@ -26,12 +26,38 @@ function approve_recipe(PDO $pdo, int $recipeId): void {
         }
         $pdo->prepare("INSERT INTO admin_logs (admin_id,action,target_type,target_id,reason) VALUES (?,'approve_recipe','recipe',?,'Approved for publication')")
             ->execute([$adminId, $recipeId]);
+        $owner = $pdo->prepare('SELECT r.title,u.email,u.username,u.email_verified_at FROM recipes r JOIN users u ON u.id = r.user_id WHERE r.id = ?');
+        $owner->execute([$recipeId]);
+        $recipeOwner = $owner->fetch();
         $pdo->commit();
-        json_response(true, null, 'Recipe approved and published');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
     }
+
+    $notificationStatus = 'not_available';
+    if ($recipeOwner && !empty($recipeOwner['email']) && $recipeOwner['email_verified_at'] !== null) {
+        $notificationStatus = 'failed';
+        try {
+            $link = app_absolute_url('/recipe?id=' . $recipeId);
+            $title = htmlspecialchars($recipeOwner['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $html = '<p>Hi ' . htmlspecialchars($recipeOwner['username'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                . ',</p><p>Your recipe <strong>' . $title . '</strong> has been approved and is now published.</p>'
+                . '<p><a href="' . htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">View recipe</a></p>';
+            $text = "Your recipe \"{$recipeOwner['title']}\" has been approved and is now published.\n\nView it here: {$link}";
+            send_app_email($recipeOwner['email'], 'Your Savore recipe was approved', $html, $text);
+            $notificationStatus = 'sent';
+        } catch (Throwable $e) {
+            error_log('Recipe approval email failed for recipe ' . $recipeId . ': ' . $e->getMessage());
+        }
+    }
+
+    $message = match ($notificationStatus) {
+        'sent' => 'Recipe approved and published; the owner was notified',
+        'failed' => 'Recipe approved and published, but the owner notification could not be sent',
+        default => 'Recipe approved and published; no verified owner email is available',
+    };
+    json_response(true, ['notification_status' => $notificationStatus], $message);
 }
 function admin_removal_reasons(): void {
     require_admin();

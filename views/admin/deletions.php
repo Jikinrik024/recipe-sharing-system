@@ -1,11 +1,19 @@
 <main class="container">
   <section class="page-heading">
     <p class="eyebrow">Admin area</p>
-    <h1>Post moderation</h1>
-    <p>Choose a reason before requesting removal. The post is hidden from public listings while its owner can respond.</p>
+    <h1>Recipe moderation</h1>
+    <p>Review community submissions before they appear publicly, or request removal of a published recipe.</p>
   </section>
   <p id="error" class="error"></p>
-  <div id="posts" class="admin-list"></div>
+  <p id="notice" class="success" role="status"></p>
+  <section>
+    <h2>Waiting for approval</h2>
+    <div id="pending" class="admin-list"></div>
+  </section>
+  <section>
+    <h2>Published recipes</h2>
+    <div id="posts" class="admin-list"></div>
+  </section>
   <section>
     <h2>Removal requests</h2>
     <div id="requests" class="admin-list"></div>
@@ -13,6 +21,45 @@
 </main>
 <script>
 const reasonByCode = new Map();
+
+function approvalRow(recipe) {
+  const card = document.createElement('article');
+  card.className = 'moderation-card';
+  const title = document.createElement('h3');
+  const link = document.createElement('a');
+  link.href = url('/recipe?id=' + recipe.id);
+  link.textContent = recipe.title;
+  title.append(link);
+
+  const author = document.createElement('p');
+  author.textContent = `by ${recipe.username} · submitted ${new Date(recipe.created_at).toLocaleDateString()}`;
+  const description = document.createElement('p');
+  description.textContent = recipe.description || 'No description provided.';
+  const message = document.createElement('p');
+  message.className = 'error';
+  const button = document.createElement('button');
+  button.textContent = 'Approve and publish';
+  button.onclick = async () => {
+    try {
+      button.disabled = true;
+      const result = await postJSON(`/admin/recipes/${recipe.id}/approve`, {});
+      message.className = result.notification_status === 'failed' ? 'error' : 'success';
+      message.textContent = result.notification_status === 'sent'
+        ? 'Approved and published. The owner was notified by email.'
+        : result.notification_status === 'failed'
+          ? 'Approved and published, but the notification email could not be sent.'
+          : 'Approved and published. The owner has no verified email address.';
+      await Promise.all([loadPending(), loadPublished()]);
+      notice.className = result.notification_status === 'failed' ? 'error' : 'success';
+      notice.textContent = message.textContent;
+    } catch (reason) {
+      message.textContent = reason.message;
+      button.disabled = false;
+    }
+  };
+  card.append(title, author, description, message, button);
+  return card;
+}
 
 function makeSelect() {
   const select = document.createElement('select');
@@ -67,6 +114,18 @@ function postRow(post) {
   return card;
 }
 
+async function loadPending() {
+  const recipes = await api('/admin/recipes/pending-approval');
+  pending.replaceChildren(...recipes.map(approvalRow));
+  if (!recipes.length) pending.textContent = 'No recipes are waiting for approval.';
+}
+
+async function loadPublished() {
+  const recipes = await api('/recipes');
+  posts.replaceChildren(...recipes.map(postRow));
+  if (!recipes.length) posts.textContent = 'No published recipes to moderate.';
+}
+
 async function loadRequests() {
   const data = await api('/admin/deletion-requests');
   requests.replaceChildren(...data.map(request => {
@@ -82,14 +141,9 @@ async function loadRequests() {
 
 async function init() {
   try {
-    const [reasons, recipes] = await Promise.all([
-      api('/admin/removal-reasons'),
-      api('/recipes'),
-    ]);
+    const reasons = await api('/admin/removal-reasons');
     reasons.forEach(reason => reasonByCode.set(reason.code, reason.label));
-    posts.replaceChildren(...recipes.map(postRow));
-    if (!recipes.length) posts.textContent = 'No active posts to moderate.';
-    await loadRequests();
+    await Promise.all([loadPending(), loadPublished(), loadRequests()]);
   } catch (reason) {
     error.textContent = reason.message;
   }

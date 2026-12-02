@@ -1,3 +1,9 @@
+FROM composer:2 AS dependencies
+
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
 FROM php:8.2-apache
 
 RUN apt-get update \
@@ -8,6 +14,7 @@ RUN apt-get update \
 
 WORKDIR /var/www/html
 COPY . /var/www/html
+COPY --from=dependencies /app/vendor /var/www/html/vendor
 COPY docker/000-default.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/entrypoint.sh /usr/local/bin/savore-entrypoint
 

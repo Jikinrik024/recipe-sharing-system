@@ -5,7 +5,7 @@ function e($value): string { return htmlspecialchars((string) $value, ENT_QUOTES
 function redirect(string $path): void { header('Location: ' . url($path)); exit; }
 function current_user(PDO $pdo): ?array {
     if (empty($_SESSION['user_id'])) return null;
-    $stmt = $pdo->prepare('SELECT id, username, role FROM users WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT id, username, role, email, email_verified_at FROM users WHERE id = ?');
     $stmt->execute([$_SESSION['user_id']]);
     $user = $stmt->fetch();
     if (!$user) return null;

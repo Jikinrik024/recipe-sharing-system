@@ -7,6 +7,12 @@ function require_recipe_owner(PDO $pdo, int $id): array {
 }
 function create_recipe(PDO $pdo): void {
     $uid = require_login(); require_csrf(); $title = trim($_POST['title'] ?? '');
+    $account = $pdo->prepare('SELECT email, email_verified_at FROM users WHERE id = ?');
+    $account->execute([$uid]);
+    $emailStatus = $account->fetch();
+    if (!$emailStatus || empty($emailStatus['email']) || $emailStatus['email_verified_at'] === null) {
+        json_response(false, null, 'Verify your email address before submitting recipes. Manage your email in Account.', 403);
+    }
     if ($title === '') json_response(false, null, 'Title is required', 422);
     $ingredients = json_decode($_POST['ingredients'] ?? '[]', true) ?: []; $steps = json_decode($_POST['steps'] ?? '[]', true) ?: []; $files = [];
     try {

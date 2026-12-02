@@ -20,6 +20,7 @@
     <?php if ($user): ?>
       <a href="<?= url('/create') ?>">Add recipe</a>
       <a href="<?= url('/saved') ?>">Saved</a>
+      <a href="<?= url('/account') ?>">Account</a>
       <?php if ($user['role'] === 'admin'): ?>
         <a href="<?= url('/admin/deletions') ?>">Moderation</a>
       <?php endif; ?>
