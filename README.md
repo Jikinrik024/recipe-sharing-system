@@ -67,12 +67,4 @@ The project includes a Dockerfile for Vercel's Container Runtime. Keep local MyS
 
 The service role key must stay in Vercel's environment settings and must never be exposed in browser code. Supabase Storage is used for recipe images when configured; without it, uploads use local disk and are not suitable for serverless deployment. Vercel's filesystem is temporary and instance-local, so Vercel sessions are stored in the configured database; the `app_sessions` table is included in both schemas. Local deployments continue to use PHP's default file-backed sessions.
 
-The sample recipes are original write-ups informed by common preparation methods described by:
 
-| Dish | Reference |
-| --- | --- |
-| Chicken teriyaki, miso soup | [Just One Cookbook](https://www.justonecookbook.com/chicken-teriyaki/), [miso soup](https://www.justonecookbook.com/homemade-miso-soup/) |
-| Bibimbap, kimchi fried rice | [Maangchi](https://www.maangchi.com/recipe/bibimbap), [kimchi fried rice](https://www.maangchi.com/recipe/kimchi-bokkeumbap) |
-| Chicken katsu curry, chicken tikka masala | [BBC Good Food](https://www.bbcgoodfood.com/recipes/chicken-katsu-curry), [tikka masala](https://www.bbcgoodfood.com/recipes/chicken-tikka-masala) |
-| Pad Thai, green curry | [Hot Thai Kitchen](https://hot-thai-kitchen.com/best-pad-thai/), [green curry](https://hot-thai-kitchen.com/green-curry-new-2/) |
-| Vietnamese pho, nasi goreng | [RecipeTin Eats](https://www.recipetineats.com/vietnamese-pho-recipe/), [nasi goreng](https://www.recipetineats.com/nasi-goreng-indonesian-fried-rice/) |
