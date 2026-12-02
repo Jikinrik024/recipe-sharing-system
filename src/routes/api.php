@@ -1,0 +1,27 @@
+<?php
+/** Dispatch /api/* requests. $path is everything after "api/", e.g. "recipes/12/save". */
+function handle_api(string $path, string $method, PDO $pdo): void {
+    $path = trim($path, '/'); $parts = $path === '' ? [] : explode('/', $path);
+    $id = isset($parts[1]) && ctype_digit($parts[1]) ? (int) $parts[1] : 0;
+    try {
+        if ($path === 'auth/register' && $method === 'POST') register($pdo);
+        elseif ($path === 'auth/login' && $method === 'POST') login($pdo);
+        elseif ($path === 'auth/logout' && $method === 'POST') { require_csrf(); logout(); }
+        elseif ($path === 'auth/me' && $method === 'GET') me($pdo);
+        elseif ($path === 'recipes' && $method === 'GET') list_recipes($pdo);
+        elseif ($path === 'recipes' && $method === 'POST') create_recipe($pdo);
+        elseif ($path === 'meta/categories' && $method === 'GET') list_metadata($pdo, 'categories');
+        elseif ($path === 'meta/cuisines' && $method === 'GET') list_metadata($pdo, 'cuisines');
+        elseif ($path === 'admin/removal-reasons' && $method === 'GET') admin_removal_reasons();
+        elseif ($path === 'admin/deletion-requests' && $method === 'GET') list_deletion_requests($pdo);
+        elseif (($parts[0] ?? '') === 'recipes' && $id && !isset($parts[2]) && $method === 'GET') get_recipe($pdo, $id);
+        elseif (($parts[0] ?? '') === 'recipes' && $id && !isset($parts[2]) && $method === 'DELETE') delete_recipe($pdo, $id);
+        elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'save' && $method === 'POST') toggle_save($pdo, $id);
+        elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'rating' && $method === 'POST') rate_recipe($pdo, $id);
+        elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'comments' && $method === 'POST') add_comment($pdo, $id);
+        elseif ($path === 'saved' && $method === 'GET') my_saved($pdo);
+        elseif (($parts[0] ?? '') === 'admin' && ($parts[1] ?? '') === 'recipes' && ctype_digit($parts[2] ?? '') && ($parts[3] ?? '') === 'request-removal' && $method === 'POST') request_removal($pdo, (int) $parts[2]);
+        elseif (($parts[0] ?? '') === 'deletions' && $id && ($parts[2] ?? '') === 'respond' && $method === 'POST') owner_respond($pdo, $id);
+        else json_response(false, null, 'Not found', 404);
+    } catch (Throwable $e) { error_log($e->getMessage()); json_response(false, null, 'Server error', 500); }
+}

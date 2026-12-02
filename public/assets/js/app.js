@@ -1,0 +1,24 @@
+// Pages and API share one origin, so no CORS or port detection is needed.
+// layout.php injects window.SAVORE = { base, user, csrf }.
+const BASE = SAVORE.base;
+const API = `${BASE}/api`;
+let csrfToken = SAVORE.csrf || '';
+
+async function api(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (csrfToken && ['POST', 'PUT', 'PATCH', 'DELETE'].includes((options.method || 'GET').toUpperCase())) headers.set('X-CSRF-Token', csrfToken);
+  const response = await fetch(API + path, { ...options, headers, credentials: 'same-origin' });
+  const payload = await response.json().catch(() => ({ success: false, message: 'Invalid server response' }));
+  if (!payload.success) throw new Error(payload.message || 'Request failed');
+  return payload.data;
+}
+async function postJSON(path, body) { return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+function url(path) { return BASE + path; }
+function imageUrl(path) { return path ? (/^https?:\/\//i.test(path) ? path : `${BASE}/${path}`) : ''; }
+function escapeHtml(value) { const node = document.createElement('span'); node.textContent = value || ''; return node.innerHTML; }
+function card(recipe) { const image = imageUrl(recipe.cover); const tags = [recipe.category_name, recipe.cuisine_name].filter(Boolean).map(escapeHtml).join(' · '); const rating = Number(recipe.rating_count) ? `★ ${recipe.average_rating} (${recipe.rating_count})` : 'No ratings yet'; const link = url('/recipe?id=' + recipe.id); return `<article class="card"><a href="${link}">${image ? `<img src="${image}" alt="">` : '<div class="placeholder"></div>'}</a><div class="card-body"><p class="meta">by ${escapeHtml(recipe.username)}</p><h2><a href="${link}">${escapeHtml(recipe.title)}</a></h2><p class="tags">${tags || 'Community recipe'}</p><p class="rating">${rating}</p><p>${escapeHtml(recipe.description || 'A delicious recipe from the Savore community.')}</p></div></article>`; }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const logout = document.querySelector('#logout');
+  if (logout) logout.addEventListener('click', async () => { await postJSON('/auth/logout', {}); location.href = url('/'); });
+});
