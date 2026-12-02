@@ -132,6 +132,13 @@ select {
   color: #9e2d20;
 }
 
+.approval-notice {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f5f2e9;
+}
+
 /* Recipe content, image gallery, and tags in views/recipe.php. */
 .detail {
   padding: 48px 0;

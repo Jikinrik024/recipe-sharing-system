@@ -42,7 +42,7 @@
     <h2>Steps</h2>
     <div id="steps"></div>
     <button type="button" id="addStep">Add step</button>
-    <p><button>Publish recipe</button></p>
+    <p><button>Submit for approval</button></p>
   </form>
 </main>
 <script>

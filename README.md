@@ -27,15 +27,16 @@ public/uploads/          user-uploaded images
 | `/login`, `/register` | Auth |
 | `/create`, `/saved` | Require login (redirects to `/login`) |
 | `/recipe?id=N` | Recipe detail |
-| `/admin/deletions` | Moderation (admins only) |
+| `/admin/deletions` | Recipe approval and removal moderation (admins only) |
 | `/api/...` | JSON API (same endpoints as before) |
 
 Accounts register and sign in with a username and password. Registration also requires a matching password confirmation.
+New recipe submissions wait for admin approval before appearing in Discover. The submitter and admins can preview a pending recipe; admins approve it from the moderation page.
 
 ## Run locally
 
 1. Import `database/schema.sql` into MySQL/MariaDB, or `database/schema.postgres.sql` into PostgreSQL/Supabase.
-2. For an existing database, run `database/migrations/20261202_username_auth.sql` once. It preserves any previously stored email values while making the column optional; Savore no longer collects or uses email for accounts.
+2. For an existing database, run `database/migrations/20261202_username_auth.sql` and the recipe approval migration for your database (`20261202_recipe_approval.mysql.sql` or `20261202_recipe_approval.postgres.sql`). These migrations preserve existing recipe visibility while requiring approval for newly submitted recipes.
 3. Add the sample recipes with `php database/seed_recipes.php` (the script only adds missing recipes).
 4. Either use the built-in server:
 
@@ -63,7 +64,7 @@ The project includes a Dockerfile for Vercel's Container Runtime. Keep local MyS
    - `SUPABASE_URL`: the project URL.
    - `SUPABASE_SERVICE_ROLE_KEY`: the private server-side service role key.
    - `SUPABASE_STORAGE_BUCKET`: `recipe-images`.
-4. Import the project into Vercel and deploy using the Container preset. Keep Vercel's system environment variables enabled so `VERCEL=1` selects database-backed sessions. If using a database created before `app_sessions` was added, run `database/migrations/20261202_sessions.postgres.sql` for PostgreSQL, or `database/migrations/20261202_sessions.mysql.sql` for MySQL. For an existing Supabase database where RLS is still disabled, run `database/migrations/20261202_enable_rls.postgres.sql` after creating the session table. The Docker image includes both MySQL and PostgreSQL PDO drivers; without `DATABASE_URL`, the existing local MySQL configuration remains active.
+4. Import the project into Vercel and deploy using the Container preset. Keep Vercel's system environment variables enabled so `VERCEL=1` selects database-backed sessions. If using a database created before `app_sessions` was added, run `database/migrations/20261202_sessions.postgres.sql` for PostgreSQL, or `database/migrations/20261202_sessions.mysql.sql` for MySQL. For an existing Supabase database, also run `database/migrations/20261202_recipe_approval.postgres.sql` in the SQL Editor to enable approval for newly submitted recipes. For an existing Supabase database where RLS is still disabled, run `database/migrations/20261202_enable_rls.postgres.sql` after creating the session table. The Docker image includes both MySQL and PostgreSQL PDO drivers; without `DATABASE_URL`, the existing local MySQL configuration remains active.
 
 The service role key must stay in Vercel's environment settings and must never be exposed in browser code. Supabase Storage is used for recipe images when configured; without it, uploads use local disk and are not suitable for serverless deployment. Vercel's filesystem is temporary and instance-local, so Vercel sessions are stored in the configured database; the `app_sessions` table is included in both schemas. Local deployments continue to use PHP's default file-backed sessions.
 

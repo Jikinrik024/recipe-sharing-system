@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS recipes (
   cook_time INTEGER NOT NULL DEFAULT 0,
   servings INTEGER NOT NULL DEFAULT 1,
   difficulty VARCHAR(10) NOT NULL DEFAULT 'easy' CHECK (difficulty IN ('easy', 'medium', 'hard')),
-  status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending_deletion', 'removed')),
+  status VARCHAR(20) NOT NULL DEFAULT 'pending_approval' CHECK (status IN ('active', 'pending_approval', 'pending_deletion', 'removed')),
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

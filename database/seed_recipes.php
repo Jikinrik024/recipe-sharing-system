@@ -304,8 +304,8 @@ try {
     $findCategory = $pdo->prepare('SELECT id FROM categories WHERE name = ?');
     $findRecipe = $pdo->prepare('SELECT id FROM recipes WHERE user_id = ? AND title = ?');
     $insertRecipe = $pdo->prepare(
-        'INSERT INTO recipes (user_id, title, description, category_id, cuisine_id, prep_time, cook_time, servings, difficulty)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        "INSERT INTO recipes (user_id, title, description, category_id, cuisine_id, prep_time, cook_time, servings, difficulty, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')"
     );
     $insertIngredient = $pdo->prepare(
         'INSERT INTO recipe_ingredients (recipe_id, name, quantity, unit) VALUES (?, ?, ?, ?)'
@@ -334,8 +334,8 @@ try {
 
         $recipeId = insert_and_get_id(
             $pdo,
-            'INSERT INTO recipes (user_id, title, description, category_id, cuisine_id, prep_time, cook_time, servings, difficulty)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            "INSERT INTO recipes (user_id, title, description, category_id, cuisine_id, prep_time, cook_time, servings, difficulty, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
             [
                 $adminId,
                 $recipe['title'],

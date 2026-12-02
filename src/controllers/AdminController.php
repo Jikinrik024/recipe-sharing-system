@@ -8,6 +8,31 @@ function removal_reason_options(): array {
         'other' => 'Other policy violation',
     ];
 }
+function list_pending_recipes(PDO $pdo): void {
+    require_admin();
+    $stmt = $pdo->query("SELECT r.id,r.title,r.description,r.created_at,u.username FROM recipes r JOIN users u ON u.id=r.user_id WHERE r.status='pending_approval' ORDER BY r.created_at ASC");
+    json_response(true, $stmt->fetchAll());
+}
+function approve_recipe(PDO $pdo, int $recipeId): void {
+    $adminId = require_admin();
+    require_csrf();
+    try {
+        $pdo->beginTransaction();
+        $update = $pdo->prepare("UPDATE recipes SET status='active' WHERE id=? AND status='pending_approval'");
+        $update->execute([$recipeId]);
+        if (!$update->rowCount()) {
+            $pdo->rollBack();
+            json_response(false, null, 'Recipe is not pending approval', 409);
+        }
+        $pdo->prepare("INSERT INTO admin_logs (admin_id,action,target_type,target_id,reason) VALUES (?,'approve_recipe','recipe',?,'Approved for publication')")
+            ->execute([$adminId, $recipeId]);
+        $pdo->commit();
+        json_response(true, null, 'Recipe approved and published');
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
 function admin_removal_reasons(): void {
     require_admin();
     $options = [];

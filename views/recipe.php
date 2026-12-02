@@ -128,6 +128,11 @@ async function load() {
     document.title = recipeData.title + ' · Savore';
     const root = recipe;
     root.append(element('p', `by ${recipeData.username}`), element('h1', recipeData.title));
+    if (recipeData.status === 'pending_approval') {
+      const notice = element('p', 'This recipe is awaiting admin approval and is not visible in Discover yet.');
+      notice.className = 'approval-notice';
+      root.append(notice);
+    }
 
     const details = [
       recipeData.category_name,
@@ -168,7 +173,9 @@ async function load() {
     } else {
       save.onclick = () => location.href = url('/login');
     }
-    root.append(save, ratingPanel(recipeData, user));
+    if (recipeData.status === 'active') {
+      root.append(save, ratingPanel(recipeData, user));
+    }
 
     const ingredients = document.createElement('ul');
     recipeData.ingredients.forEach(ingredient => {
@@ -184,7 +191,9 @@ async function load() {
       steps.append(element('li', step.instruction));
     });
     addSection(root, 'Instructions', steps);
-    root.append(commentsPanel(recipeData, user));
+    if (recipeData.status === 'active') {
+      root.append(commentsPanel(recipeData, user));
+    }
 
     if (user && user.id === +recipeData.user_id) {
       const remove = document.createElement('button');

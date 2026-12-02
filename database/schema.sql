@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS recipes (
   description TEXT, category_id INT NULL, cuisine_id INT NULL, prep_time INT NOT NULL DEFAULT 0,
   cook_time INT NOT NULL DEFAULT 0, servings INT NOT NULL DEFAULT 1,
   difficulty ENUM('easy','medium','hard') NOT NULL DEFAULT 'easy',
-  status ENUM('active','pending_deletion','removed') NOT NULL DEFAULT 'active',
+  status ENUM('active','pending_approval','pending_deletion','removed') NOT NULL DEFAULT 'pending_approval',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
