@@ -82,12 +82,4 @@ For email workflows, add these server-side environment variables in Vercel or th
 
 The app sends signup verification, password reset, and recipe-approval messages through SMTP. To send a configuration test to an address you control, run `php scripts/send_test_email.php recipient@example.com` after setting the SMTP variables. Keep all SMTP credentials server-side and never commit them.
 
-The sample recipes are original write-ups informed by common preparation methods described by:
-
-| Dish | Reference |
-| --- | --- |
-| Chicken teriyaki, miso soup | [Just One Cookbook](https://www.justonecookbook.com/chicken-teriyaki/), [miso soup](https://www.justonecookbook.com/homemade-miso-soup/) |
-| Bibimbap, kimchi fried rice | [Maangchi](https://www.maangchi.com/recipe/bibimbap), [kimchi fried rice](https://www.maangchi.com/recipe/kimchi-bokkeumbap) |
-| Chicken katsu curry, chicken tikka masala | [BBC Good Food](https://www.bbcgoodfood.com/recipes/chicken-katsu-curry), [tikka masala](https://www.bbcgoodfood.com/recipes/chicken-tikka-masala) |
-| Pad Thai, green curry | [Hot Thai Kitchen](https://hot-thai-kitchen.com/best-pad-thai/), [green curry](https://hot-thai-kitchen.com/green-curry-new-2/) |
-| Vietnamese pho, nasi goreng | [RecipeTin Eats](https://www.recipetineats.com/vietnamese-pho-recipe/), [nasi goreng](https://www.recipetineats.com/nasi-goreng-indonesian-fried-rice/) |
+ 
