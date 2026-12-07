@@ -1,17 +1,8 @@
-<main class="container">
-  <section class="hero hero-home">
-    <div class="intro">
-      <h1>Recipes worth sharing</h1>
-      <p>Savore brings together recipes shared by home cooks. Explore dishes by cuisine, save a favorite for later, or share a recipe of your own.</p>
-    </div>
-  </section>
-  <nav class="section-links home-links" aria-label="Explore Savore">
-    <a href="<?= url('/catalog') ?>">Browse recipes</a>
-    <a href="<?= url('/about') ?>">About Us</a>
-    <?php if ($user): ?>
-      <a href="<?= url('/account') ?>">Your profile</a>
-    <?php else: ?>
-      <a href="<?= url('/register') ?>">Join Savore</a>
-    <?php endif; ?>
-  </nav>
+<main class="landing">
+  <img class="landing-art" src="<?= url('/assets/images/savore-collage.webp') ?>" srcset="<?= url('/assets/images/savore-collage-small.webp') ?> 640w, <?= url('/assets/images/savore-collage.webp') ?> 1280w" sizes="100vw" width="1280" height="832" alt="" fetchpriority="high">
+  <div class="landing-copy">
+    <h1>Savoré</h1>
+    <p>Your kasangga sa<br> recipes</p>
+    <a class="button" href="<?= url('/catalog?directory=1') ?>">Explore Recipes</a>
+  </div>
 </main>
