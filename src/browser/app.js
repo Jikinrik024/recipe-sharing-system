@@ -4,13 +4,50 @@ const BASE = SAVORE.base;
 const API = `${BASE}/api`;
 let csrfToken = SAVORE.csrf || '';
 
+const loadingOverlay = document.querySelector('#loader-overlay');
+const activeLoads = new Set();
+let loadingTimer;
+
+function resetLoading() {
+  clearTimeout(loadingTimer);
+  loadingOverlay.hidden = true;
+}
+
+function beginLoading() {
+  const load = Symbol();
+  activeLoads.add(load);
+  if (activeLoads.size === 1) {
+    loadingTimer = setTimeout(() => { loadingOverlay.hidden = false; }, 180);
+  }
+  return () => {
+    if (activeLoads.delete(load) && !activeLoads.size) resetLoading();
+  };
+}
+
+window.addEventListener('pagehide', () => {
+  activeLoads.clear();
+  resetLoading();
+});
+
+// The old page can show feedback while the next server-rendered page is still in transit.
+window.navigation?.addEventListener('navigate', event => {
+  if (!event.canIntercept || event.hashChange || event.destination.sameDocument || event.downloadRequest != null) return;
+  const endLoading = beginLoading();
+  event.signal.addEventListener('abort', endLoading, { once: true });
+});
+
 async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
   if (csrfToken && ['POST', 'PUT', 'PATCH', 'DELETE'].includes((options.method || 'GET').toUpperCase())) headers.set('X-CSRF-Token', csrfToken);
-  const response = await fetch(API + path, { ...options, headers, credentials: 'same-origin' });
-  const payload = await response.json().catch(() => ({ success: false, message: 'Invalid server response' }));
-  if (!payload.success) throw new Error(payload.message || 'Request failed');
-  return payload.data;
+  const endLoading = beginLoading();
+  try {
+    const response = await fetch(API + path, { ...options, headers, credentials: 'same-origin' });
+    const payload = await response.json().catch(() => ({ success: false, message: 'Invalid server response' }));
+    if (!payload.success) throw new Error(payload.message || 'Request failed');
+    return payload.data;
+  } finally {
+    endLoading();
+  }
 }
 async function postJSON(path, body) { return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
 function url(path) { return BASE + path; }
