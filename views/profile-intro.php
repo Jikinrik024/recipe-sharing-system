@@ -3,4 +3,3 @@
   <h1>@<?= e($user['username']) ?></h1>
   <a class="button" href="<?= url('/account') ?>">Edit Profile</a>
 </div>
-<?php require __DIR__ . '/profile-tabs.php'; ?>

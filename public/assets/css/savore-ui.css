@@ -731,21 +731,6 @@ body {
   font-weight: 700;
   text-transform: uppercase;
 }
-.profile-tabs {
-  display: flex;
-  justify-content: center;
-  gap: clamp(24px, 10vw, 80px);
-  border-bottom: 2px solid var(--line);
-  margin: 32px auto;
-  max-width: 560px;
-}
-.profile-tabs a {
-  padding: 8px 10px;
-  font-weight: 700;
-}
-.profile-tabs a[aria-current=page] {
-  border-bottom: 3px solid var(--brand);
-}
 .create-tile {
   display: inline-flex;
   justify-content: center;
