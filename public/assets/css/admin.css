@@ -78,3 +78,28 @@
 .moderation-card button {
   margin-top: 8px;
 }
+
+.review-reminder {
+  margin: 0 0 1rem;
+}
+
+.review-reminder p {
+  margin: 0 0 .4rem;
+}
+
+.review-reminder a {
+  text-decoration: underline;
+}
+
+.review-deadline {
+  font-weight: 700;
+}
+
+.review-due-soon {
+  color: var(--brand);
+}
+
+.review-overdue {
+  color: var(--danger);
+  border-inline-start-color: var(--danger);
+}

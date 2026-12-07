@@ -38,7 +38,18 @@ $removalReasons = removal_reason_options();
         <p class="meta"><?= e($statuses[$recipe['status']]) ?> · <?= e($recipe['username']) ?></p>
         <?php if ($recipe['description']): ?><p><?= e($recipe['description']) ?></p><?php endif; ?>
         <?php if ($recipe['rejection_reason']): ?><p><?= e($recipe['rejection_reason']) ?></p><?php endif; ?>
-        <?php if ($recipe['status'] === 'pending_approval'): ?>
+        <?php if ($recipe['status'] === 'pending_approval'):
+            $secondsRemaining = (int) ceil((float) $recipe['review_seconds_remaining']);
+            $overdue = $secondsRemaining <= 0;
+            $dueSoon = $secondsRemaining <= RECIPE_REVIEW_REMINDER_HOURS * 3600;
+        ?>
+          <p class="review-deadline<?= $overdue ? ' review-overdue' : '' ?><?= !$overdue && $dueSoon ? ' review-due-soon' : '' ?>">
+            <?php if ($overdue): ?>
+              <?= $secondsRemaining === 0 ? 'Review deadline reached' : 'Review overdue by ' . e(recipe_review_duration(abs($secondsRemaining))) ?>
+            <?php else: ?>
+              Review due in <?= e(recipe_review_duration($secondsRemaining)) ?>
+            <?php endif; ?>
+          </p>
           <div class="admin-decisions">
             <form class="recipe-actions" data-admin-path="/admin/recipes/<?= $id ?>/approve">
               <input type="hidden" name="revision" value="<?= (int) $recipe['revision'] ?>">
