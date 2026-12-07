@@ -1,0 +1,329 @@
+/* Page headings and landing sections. */
+.hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 24px;
+  margin: clamp(18px, 3.5vw, 38px) 0 24px;
+  padding: clamp(22px, 4vw, 44px);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 6px);
+  background: linear-gradient(115deg, var(--surface) 12%, var(--brand-soft));
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -.055em;
+}
+
+.hero-home {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 280px;
+  align-items: center;
+}
+
+.hero-home h1 {
+  max-width: 12ch;
+}
+
+/* Echo the magnifying glass in the Savore wordmark. */
+.hero-home::before,
+.hero-home::after {
+  position: absolute;
+  z-index: -1;
+  color: var(--brand-accent);
+  opacity: .17;
+  content: "";
+}
+
+.hero-home::before {
+  inset-block-start: 50%;
+  inset-inline-end: 8%;
+  width: clamp(104px, 18vw, 210px);
+  aspect-ratio: 1;
+  border: clamp(12px, 2vw, 24px) solid currentColor;
+  border-radius: 50%;
+  transform: translateY(-57%);
+}
+
+.hero-home::after {
+  inset-block-start: 68%;
+  inset-inline-end: calc(8% + clamp(80px, 14.5vw, 174px));
+  width: clamp(54px, 9vw, 105px);
+  height: clamp(12px, 2vw, 23px);
+  border-radius: 99px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--brand);
+  font-size: .75rem;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.intro {
+  max-width: 660px;
+}
+
+.intro p {
+  max-width: 55ch;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 2.2vw, 1.125rem);
+  line-height: 1.6;
+}
+
+.intro .button {
+  margin-top: 18px;
+}
+
+.section-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+
+.section-links a {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--brand);
+  font-weight: 700;
+  padding: 10px 15px;
+}
+
+.section-links a:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.home-links a:first-child,
+.admin-navigation a[aria-current="page"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--paper);
+}
+
+.home-links a:first-child:hover {
+  background: var(--brand-hover);
+}
+
+.profile-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 20px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.profile-details dt {
+  font-weight: bold;
+}
+
+.profile-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: .75rem;
+  color: var(--brand);
+  font-weight: 750;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+/* Form markup in views/create.php, views/login.php, and views/register.php. */
+.form {
+  width: min(720px, 100%);
+  margin: clamp(20px, 5vw, 52px) auto;
+  padding: clamp(19px, 4vw, 34px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+main:not(.container) > .form {
+  width: min(720px, calc(100% - 32px));
+}
+
+.form h1 {
+  margin: 0 0 16px;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+}
+
+.form p a:not(.button) {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.form label {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  font-weight: bold;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.success {
+  color: #28613d;
+}
+
+.confirmation-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+
+.confirmation-dialog::backdrop {
+  background: rgb(46 33 27 / 48%);
+}
+
+.confirmation-dialog p {
+  margin: 0 0 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirmation-actions button[value="no"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--brand);
+}
+
+.confirmation-actions button[value="no"]:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+/* Non-blocking feedback for API requests and loading messages. */
+.request-progress {
+  position: fixed;
+  z-index: 20;
+  inset: 0 0 auto;
+  height: 4px;
+  overflow: hidden;
+  background: var(--brand-soft);
+  pointer-events: none;
+}
+
+.request-progress::after {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--brand);
+  content: "";
+  animation: request-progress-sweep 1.15s ease-in-out infinite;
+}
+
+.loading-status[data-loading]::before {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: .5em;
+  vertical-align: -.15em;
+  border: 2px solid var(--brand-soft);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  content: "";
+  animation: loading-status-spin .7s linear infinite;
+}
+
+@keyframes request-progress-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(270%); }
+}
+
+@keyframes loading-status-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .request-progress::after {
+    width: 100%;
+    animation: none;
+  }
+
+  .loading-status[data-loading]::before {
+    animation: none;
+  }
+}
+
+.approval-notice {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--brand);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.danger {
+  margin-top: 24px;
+  background: var(--danger);
+}
+
+.danger:not(:disabled):hover {
+  background: var(--danger-hover);
+}
+
+.recipe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.recipe-actions a {
+  color: var(--brand);
+  font-weight: bold;
+  text-decoration: underline;
+}
+
+.recipe-actions .danger {
+  margin-top: 0;
+}
+
+@media (max-width: 700px) {
+  .hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hero-home {
+    min-height: 0;
+  }
+
+  .hero-home::before,
+  .hero-home::after {
+    opacity: .1;
+  }
+}

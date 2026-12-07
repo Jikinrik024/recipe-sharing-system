@@ -311,6 +311,16 @@ function add_comment(PDO $pdo, int $id): void {
     $comment = $pdo->prepare('SELECT rc.id,rc.body,rc.created_at,rc.updated_at,u.username,u.id user_id FROM recipe_comments rc JOIN users u ON u.id=rc.user_id WHERE rc.id=?'); $comment->execute([$commentId]);
     json_response(true, $comment->fetch(), 'Comment added', 201);
 }
+
+// The caller locks the recipe row before confirming that deletion is allowed.
+function delete_locked_recipe(PDO $pdo, int $id): array {
+    $images = $pdo->prepare('SELECT image_path FROM recipe_images WHERE recipe_id=?');
+    $images->execute([$id]);
+    $paths = $images->fetchAll(PDO::FETCH_COLUMN);
+    $pdo->prepare('DELETE FROM recipes WHERE id=?')->execute([$id]);
+    return $paths;
+}
+
 function delete_recipe(PDO $pdo, int $id): void {
     $userId = require_login();
     require_csrf();
@@ -322,10 +332,7 @@ function delete_recipe(PDO $pdo, int $id): void {
             if ($status === false) json_response(false, null, 'Recipe not found', 404);
             json_response(false, null, 'Respond to the removal request or wait for its decision before deleting the recipe', 409);
         }
-        $images = $pdo->prepare('SELECT image_path FROM recipe_images WHERE recipe_id=?');
-        $images->execute([$id]);
-        $paths = $images->fetchAll(PDO::FETCH_COLUMN);
-        $pdo->prepare('DELETE FROM recipes WHERE id=? AND user_id=?')->execute([$id, $userId]);
+        $paths = delete_locked_recipe($pdo, $id);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();

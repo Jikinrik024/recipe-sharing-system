@@ -1,0 +1,175 @@
+/* Site header and navigation markup in views/layout.php. */
+.site-header {
+  position: relative;
+  z-index: 10;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  background: #f4f4f4;
+}
+
+.nav,
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.nav {
+  justify-content: space-between;
+}
+
+.nav-links {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.brand {
+  display: block;
+  flex-shrink: 0;
+}
+
+.brand img {
+  display: block;
+  width: 148px;
+  height: auto;
+}
+
+.nav-links > a:not(.button) {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: .9375rem;
+  font-weight: 650;
+}
+
+.nav-links > a:not(.button):hover,
+.nav-links > a[aria-current="page"] {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+#logout {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--brand);
+}
+
+#logout:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.account-menu {
+  position: relative;
+}
+
+.account-menu > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--brand);
+  font-weight: bold;
+  list-style: none;
+  cursor: pointer;
+}
+
+.account-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.account-menu > summary:hover,
+.account-menu[open] > summary {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.account-menu > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 180ms ease;
+}
+
+.account-menu[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+.account-menu-links {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-end: 0;
+  min-inline-size: 192px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  list-style: none;
+}
+
+.account-menu[open] > .account-menu-links {
+  animation: account-menu-enter 180ms ease-out;
+}
+
+.account-menu-links a {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.account-menu-links a:hover,
+.account-menu-links a:focus-visible,
+.account-menu-links a[aria-current="page"] {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+@keyframes account-menu-enter {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-menu > summary::after {
+    transition: none;
+  }
+
+  .account-menu[open] > .account-menu-links {
+    animation: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .nav {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .nav-links {
+    position: relative;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .nav-links > a:not(.button) {
+    padding-inline: 9px;
+  }
+
+  .account-menu {
+    position: static;
+  }
+
+  .account-menu-links {
+    inset-inline: 0;
+    min-inline-size: 0;
+  }
+}

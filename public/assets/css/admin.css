@@ -1,0 +1,80 @@
+/* Moderation cards and removal requests in views/admin/deletions.php. */
+.admin-list {
+  display: grid;
+  gap: 14px;
+  margin: 24px 0 48px;
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.admin-filters label,
+.moderation-card form > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-filters input,
+.admin-filters select {
+  max-width: 100%;
+}
+
+.admin-pagination {
+  align-items: center;
+}
+
+.admin-list .moderation-card h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.moderation-card h2 a {
+  text-decoration: underline;
+}
+
+.moderation-card summary {
+  color: var(--brand);
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.admin-decisions {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-note {
+  padding: 12px 14px;
+  border-inline-start: 3px solid var(--brand-accent);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.moderation-card,
+.request {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.moderation-card select,
+.moderation-card textarea {
+  width: 100%;
+  margin: 8px 0;
+}
+
+.moderation-card button {
+  margin-top: 8px;
+}

@@ -4,6 +4,31 @@ function log_admin_action(PDO $pdo, int $adminId, string $action, string $target
         ->execute([$adminId, $action, $targetType, $targetId, $reason]);
 }
 
+function delete_published_recipe_as_admin(PDO $pdo, int $recipeId): void {
+    $adminId = require_admin();
+    require_csrf();
+
+    $pdo->beginTransaction();
+    try {
+        $recipe = $pdo->prepare('SELECT status FROM recipes WHERE id=? FOR UPDATE');
+        $recipe->execute([$recipeId]);
+        $status = $recipe->fetchColumn();
+        if ($status !== 'active') {
+            $pdo->rollBack();
+            if ($status === false) json_response(false, null, 'Recipe not found', 404);
+            json_response(false, null, 'This recipe is no longer published', 409);
+        }
+        $paths = delete_locked_recipe($pdo, $recipeId);
+        log_admin_action($pdo, $adminId, 'delete_recipe', 'recipe', $recipeId, 'Permanently deleted a published recipe from the catalog');
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    foreach ($paths as $path) delete_image_file($path);
+    json_response(true, null, 'Recipe deleted');
+}
+
 function admin_filter(string $name, array $choices, string $default): string {
     $value = $_GET[$name] ?? '';
     return in_array($value, $choices, true) ? $value : $default;

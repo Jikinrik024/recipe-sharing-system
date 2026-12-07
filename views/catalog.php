@@ -38,9 +38,10 @@
     </fieldset>
   </form>
   <p id="catalogError" class="error" role="alert"></p>
+  <p id="catalogNotice" class="success" role="status" hidden></p>
   <section aria-labelledby="catalogResultsHeading">
     <h2 id="catalogResultsHeading">Recipes</h2>
-    <p id="catalogStatus" role="status"></p>
+    <p id="catalogStatus" class="loading-status" role="status"></p>
     <div id="catalogGrid" class="recipe-grid catalog-grid"></div>
     <nav id="catalogPages" class="catalog-pages" aria-label="Recipe pages" hidden>
       <button id="catalogPrevious" type="button">Previous</button>

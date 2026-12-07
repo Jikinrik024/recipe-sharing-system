@@ -1,0 +1,10 @@
+{
+  "name": "savore-browser-assets",
+  "private": true,
+  "scripts": {
+    "build:js": "node scripts/build-js.cjs"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "5.4.3"
+  }
+}

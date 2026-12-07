@@ -9,3 +9,9 @@ For an existing database, apply the matching MySQL or PostgreSQL migration files
 3. `20261207_admin_module`
 
 For a new database, use the current schema in `database/`.
+
+### Browser assets
+
+Stylesheets in `public/assets/css/` are grouped into base styles, navigation, shared components, recipes, and admin.
+
+Edit browser JavaScript in `src/browser/`. Run `npm ci` and `npm run build:js` to regenerate the obfuscated files in `public/assets/js/`.

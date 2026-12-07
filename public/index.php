@@ -75,7 +75,10 @@ switch ($path) {
     case '/':                 render('home', 'Home'); break;
     case '/catalog':          render('catalog', 'Recipe catalog'); break;
     case '/about':            render('about', 'About Us'); break;
-    case '/login':            render('login', 'Log in'); break;
+    case '/login':
+        if (current_user($pdo)) redirect('/catalog');
+        render('login', 'Log in');
+        break;
     case '/register':         render('register', 'Join'); break;
     case '/account':          render('account', 'Account', ['auth' => true]); break;
     case '/verify-email':     render('verify-email', 'Verify email'); break;
