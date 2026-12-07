@@ -310,6 +310,60 @@ body {
   margin: 22px 0 32px;
 }
 
+/* About Us section navigation and responsive horizontal panels. */
+.about-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 22px);
+  padding-block: 12px;
+}
+
+.about-section-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 10px;
+}
+
+.about-section-links a {
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--brand);
+  font-size: clamp(.78rem, 1.8vw, .95rem);
+  font-weight: 700;
+  text-align: center;
+}
+
+.about-section-links a:hover,
+.about-section-links a[aria-current] {
+  background: var(--brand-soft);
+}
+
+.about-is-horizontal .about-navigation .carousel-button:not([hidden]) {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  font-size: 1.6rem;
+}
+
+.about-is-horizontal .about-viewport {
+  overflow: hidden;
+  overflow: clip;
+  block-size: var(--about-panel-height, auto);
+  touch-action: pan-y pinch-zoom;
+}
+
+.about-is-horizontal .about-track {
+  display: flex;
+  align-items: flex-start;
+}
+
+.about-is-horizontal .about-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
 .auth-page {
   background: var(--brand-accent);
 }
@@ -422,6 +476,7 @@ body {
   transform: translate3d(0, 0, 0);
 }
 
+.about-track.is-sliding,
 .carousel-track.is-sliding {
   transition: transform 450ms ease-in-out;
 }
@@ -499,6 +554,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .about-track.is-sliding,
   .carousel-track.is-sliding {
     transition: none;
   }
