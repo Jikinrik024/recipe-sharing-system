@@ -12,24 +12,4 @@
     <p>Already registered? <a href="<?= url('/login') ?>">Log in</a></p>
   </form>
 </main>
-<script>
-const registrationStatus = document.querySelector('#status');
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  try {
-    const result = await postJSON('/auth/register', {
-      username: username.value,
-      email: email.value,
-      password: password.value,
-      password_confirmation: confirmPassword.value,
-    });
-    registrationStatus.textContent = result.verification_sent
-      ? 'Account created. Check your email to verify your address. You may sign in while you wait.'
-      : 'Account created, but the verification message could not be sent. Sign in and retry from Account.';
-    error.textContent = '';
-    form.reset();
-  } catch (reason) {
-    error.textContent = reason.message;
-  }
-});
-</script>
+<script src="<?= url('/assets/js/register.js') ?>" defer></script>

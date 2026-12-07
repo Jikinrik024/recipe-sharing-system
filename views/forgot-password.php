@@ -10,15 +10,4 @@
     <p><a href="<?= url('/login') ?>">Return to login</a></p>
   </form>
 </main>
-<script>
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  error.textContent = '';
-  try {
-    await postJSON('/auth/password-reset/request', { email: email.value });
-    status.textContent = 'If an account exists for that email, a password reset link will be sent.';
-  } catch (reason) {
-    error.textContent = reason.message;
-  }
-});
-</script>
+<script src="<?= url('/assets/js/forgot-password.js') ?>" defer></script>

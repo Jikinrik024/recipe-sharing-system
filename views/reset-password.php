@@ -10,21 +10,4 @@
     <p><a href="<?= url('/login') ?>">Return to login</a></p>
   </form>
 </main>
-<script>
-const resetToken = location.hash.slice(1);
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  error.textContent = '';
-  try {
-    await postJSON('/auth/password-reset/complete', {
-      token: resetToken,
-      password: password.value,
-      password_confirmation: confirmation.value,
-    });
-    status.textContent = 'Password reset. You can now log in.';
-    form.reset();
-  } catch (reason) {
-    error.textContent = reason.message;
-  }
-});
-</script>
+<script src="<?= url('/assets/js/reset-password.js') ?>" defer></script>

@@ -1,10 +1,21 @@
 /* Global design tokens, reset, and shared site layout. */
 :root {
-  --cream: #f7f3ea;
-  --ink: #172019;
-  --green: #1f6b45;
-  --line: #dcd7cb;
-  --orange: #ec8d4a;
+  --canvas: #fff7ef;
+  --paper: #fff;
+  --surface: #fffaf6;
+  --ink: #2e211b;
+  --muted: #6b5448;
+  --brand: #a44109;
+  --brand-hover: #803005;
+  --brand-accent: #ed7203;
+  --brand-soft: #ffe9d6;
+  --line: #ead6c7;
+  --control-line: #aa8b77;
+  --danger: #a12724;
+  --danger-hover: #7e1c1a;
+  --shadow: 0 12px 32px rgb(90 43 15 / 8%);
+  --radius: 20px;
+  --display-font: "Trebuchet MS", system-ui, sans-serif;
 }
 
 * {
@@ -13,14 +24,28 @@
 
 body {
   margin: 0;
-  background: var(--cream);
+  background: var(--canvas);
   color: var(--ink);
-  font: 16px Arial, sans-serif;
+  font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display-font);
+  line-height: 1.16;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
 }
 
 /* Shared page layout used throughout the view templates. */
@@ -29,54 +54,47 @@ a {
   margin: auto;
 }
 
-/* Site header and navigation markup in views/layout.php. */
-.site-header {
-  padding: 18px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.nav,
-.nav-links {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.nav {
-  justify-content: space-between;
-}
-
-.nav-links {
-  flex-wrap: wrap;
-}
-
-.brand {
-  font: bold 30px Georgia, serif;
-}
-
-.brand span {
-  color: var(--orange);
-}
-
-.nav-links a:hover {
-  color: var(--green);
-}
-
 /* Shared buttons and button-style links. */
 .button,
 button {
-  border: 0;
-  border-radius: 8px;
-  background: var(--green);
-  color: #fff;
-  padding: 12px 18px;
-  font-weight: bold;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--brand);
+  color: var(--paper);
+  padding: 9px 15px;
+  font: inherit;
+  font-weight: 700;
   cursor: pointer;
 }
 
-@media (max-width: 700px) {
-  .nav {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+.button:hover,
+button:not(:disabled):hover {
+  background: var(--brand-hover);
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+/* Shared form controls. */
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  padding: 9px 11px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--brand);
 }
