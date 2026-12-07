@@ -108,9 +108,10 @@ async function initRecipeForm() {
     addRecipeOptions(recipeForm.elements.namedItem('category_id'), categories);
     addRecipeOptions(recipeForm.elements.namedItem('cuisine_id'), cuisines);
     if (recipe) {
-      const keys = ['title', 'description', 'category_id', 'cuisine_id', 'difficulty', 'prep_time', 'cook_time', 'servings', 'taste'];
+      const keys = ['title', 'description', 'category_id', 'cuisine_id', 'difficulty', 'prep_time', 'cook_time', 'servings', 'taste', 'materials'];
       for (const key of keys) {
-        recipeForm.elements.namedItem(key).value = recipe[key] ?? '';
+        const field = recipeForm.elements.namedItem(key);
+        if (field) field.value = recipe[key] ?? '';
       }
       showRecipeImages(recipe.images);
     }

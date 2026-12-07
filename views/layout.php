@@ -40,7 +40,7 @@ $stylesheets[] = 'savore-ui';
     <?php if ($user): ?>
       <?php
       $accountLinks = [
-          'account' => ['/account', 'Account'],
+          'account' => ['/account', 'Settings'],
           'my-recipes' => ['/my-recipes', 'My Recipes'],
           'saved' => ['/saved', 'Saved'],
           'create' => ['/create', 'Add recipe'],

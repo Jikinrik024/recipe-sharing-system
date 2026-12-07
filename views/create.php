@@ -80,6 +80,11 @@ if ($editing && ($recipeStatus === false || !in_array($recipeStatus, EDITABLE_RE
     <h2>Ingredients</h2>
     <div id="ingredients"></div>
     <button type="button" id="addIngredient">Add ingredient</button>
+    <?php if (recipe_materials_available($pdo)): ?>
+      <label>Materials (optional)
+        <textarea name="materials" rows="3" maxlength="2000" placeholder="One item per line"></textarea>
+      </label>
+    <?php endif; ?>
     <h2>Steps</h2>
     <div id="steps"></div>
     <button type="button" id="addStep">Add step</button>

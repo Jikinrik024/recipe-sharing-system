@@ -88,7 +88,8 @@ switch ($path) {
     case '/catalog':          render('catalog', 'Recipe catalog'); break;
     case '/about':            render('about', 'About Us'); break;
     case '/login':
-        if (current_user()) redirect('/catalog');
+        $user = current_user();
+        if ($user) redirect(sign_in_path($user['role']));
         render('login', 'Log in');
         break;
     case '/register':         render('register', 'Join'); break;

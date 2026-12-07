@@ -115,6 +115,7 @@ function login(PDO $pdo): void {
         'username' => $user['username'],
         'role' => $user['role'],
         'email_verified' => $user['email_verified_at'] !== null,
+        'redirectPath' => sign_in_path($user['role']),
         'csrfToken' => csrf_token(),
     ], 'Logged in');
 }

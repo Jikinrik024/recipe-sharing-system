@@ -17,6 +17,12 @@ function verified_recipe_author(PDO $pdo, int $userId): bool {
     return $stmt->fetchColumn() !== false;
 }
 
+function recipe_materials_available(PDO $pdo): bool {
+    $schema = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'current_schema()' : 'database()';
+    return (bool) $pdo->query("SELECT 1 FROM information_schema.columns
+                              WHERE table_schema = {$schema} AND table_name = 'recipes' AND column_name = 'materials'")->fetchColumn();
+}
+
 function recipe_form_fields(): array {
     $title = is_string($_POST['title'] ?? null) ? trim($_POST['title']) : '';
     if ($title === '' || mb_strlen($title) > 150) {
@@ -72,6 +78,19 @@ function save_recipe(PDO $pdo, ?int $id): void {
     $userId = require_login();
     require_csrf();
     $fields = recipe_form_fields();
+    $materials = null;
+    $hasMaterials = array_key_exists('materials', $_POST);
+    if ($hasMaterials) {
+        $value = $_POST['materials'];
+        if (!is_string($value) || mb_strlen($value) > 2000 || str_contains($value, "\0")) {
+            json_response(false, null, 'Enter up to 2,000 characters of materials', 422);
+        }
+        $materials = trim($value);
+        if (!recipe_materials_available($pdo)) {
+            if ($materials !== '') json_response(false, null, 'Materials are not available yet', 409);
+            $hasMaterials = false;
+        }
+    }
     $ingredients = recipe_form_rows('ingredients', ['name', 'quantity', 'unit']);
     $steps = recipe_form_rows('steps', ['instruction', 'id']);
     $removedIds = array_filter((array) ($_POST['remove_images'] ?? []), 'is_string');
@@ -105,6 +124,11 @@ function save_recipe(PDO $pdo, ?int $id): void {
             $stepImages = $stepPaths->fetchAll(PDO::FETCH_KEY_PAIR);
             $pdo->prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?')->execute([$recipeId]);
             $pdo->prepare('DELETE FROM recipe_steps WHERE recipe_id = ?')->execute([$recipeId]);
+        }
+
+        if ($hasMaterials) {
+            $pdo->prepare('UPDATE recipes SET materials = ? WHERE id = ?')
+                ->execute([$materials === '' ? null : $materials, $recipeId]);
         }
 
         $insertIngredient = $pdo->prepare('INSERT INTO recipe_ingredients (recipe_id,name,quantity,unit) VALUES (?,?,?,?)');

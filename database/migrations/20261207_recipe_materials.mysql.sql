@@ -1,0 +1,1 @@
+ALTER TABLE recipes ADD COLUMN materials TEXT NULL;

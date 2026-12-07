@@ -10,11 +10,11 @@ form.addEventListener('submit', async event => {
   submit.disabled = true;
   error.textContent = '';
   try {
-    await postJSON('/auth/login', {
+    const account = await postJSON('/auth/login', {
       username: username.value,
       password: password.value,
     });
-    location.replace(url('/catalog'));
+    location.replace(url(account.redirectPath));
   } catch (reason) {
     error.textContent = reason.message;
     submit.disabled = false;
