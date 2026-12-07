@@ -1,2 +1,1 @@
-school project only *-*
 
