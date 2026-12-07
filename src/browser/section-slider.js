@@ -1,18 +1,18 @@
-const about = document.querySelector('#aboutExplorer');
-const navigation = about.querySelector('.about-navigation');
-const viewport = about.querySelector('.about-viewport');
-const track = about.querySelector('.about-track');
+const slider = document.querySelector('[data-section-slider]');
+const navigation = slider.querySelector('.section-slider-nav');
+const viewport = slider.querySelector('.section-slider-viewport');
+const track = slider.querySelector('.section-slider-track');
 const panels = [...track.children];
-const links = [...navigation.querySelectorAll('[data-about-target]')];
-const previous = about.querySelector('.about-previous');
-const next = about.querySelector('.about-next');
-const status = about.querySelector('[role="status"]');
+const links = [...navigation.querySelectorAll('[data-section-target]')];
+const previous = slider.querySelector('.section-slider-prev');
+const next = slider.querySelector('.section-slider-next');
+const status = slider.querySelector('[role="status"]');
 let activeIndex = -1;
 let touchStart;
 let ignoreClickUntil = 0;
 
 function fitPanel() {
-  viewport.style.setProperty('--about-panel-height', panels[activeIndex].offsetHeight + 'px');
+  viewport.style.setProperty('--section-panel-height', panels[activeIndex].offsetHeight + 'px');
 }
 
 const sizeObserver = new ResizeObserver(fitPanel);
@@ -53,25 +53,25 @@ function goToPanel(index, announce = true) {
   }
 }
 
-about.classList.add('about-is-horizontal');
+slider.classList.add('section-slider-ready');
 previous.hidden = next.hidden = false;
 goToPanel(Math.max(0, panelFor(location.hash)), false);
 requestAnimationFrame(() => track.classList.add('is-sliding'));
 
 previous.addEventListener('click', () => goToPanel(activeIndex - 1));
 next.addEventListener('click', () => goToPanel(activeIndex + 1));
-about.addEventListener('click', event => {
+slider.addEventListener('click', event => {
   if (event.detail && performance.now() < ignoreClickUntil && viewport.contains(event.target)) {
     event.preventDefault();
     ignoreClickUntil = 0;
     return;
   }
-  const link = event.target.closest('a[data-about-target]');
+  const link = event.target.closest('a[data-section-target]');
   if (!link || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
   goToPanel(panelFor(link.hash));
 });
-about.addEventListener('keydown', event => {
+slider.addEventListener('keydown', event => {
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
