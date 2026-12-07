@@ -185,6 +185,99 @@ main:not(.container) > .form {
   color: #28613d;
 }
 
+.confirmation-dialog {
+  width: min(440px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+
+.confirmation-dialog::backdrop {
+  background: rgb(46 33 27 / 48%);
+}
+
+.confirmation-dialog p {
+  margin: 0 0 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirmation-actions button[value="no"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--brand);
+}
+
+.confirmation-actions button[value="no"]:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+/* Non-blocking feedback for API requests and loading messages. */
+.request-progress {
+  position: fixed;
+  z-index: 20;
+  inset: 0 0 auto;
+  height: 4px;
+  overflow: hidden;
+  background: var(--brand-soft);
+  pointer-events: none;
+}
+
+.request-progress::after {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--brand);
+  content: "";
+  animation: request-progress-sweep 1.15s ease-in-out infinite;
+}
+
+.loading-status[data-loading]::before {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: .5em;
+  vertical-align: -.15em;
+  border: 2px solid var(--brand-soft);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  content: "";
+  animation: loading-status-spin .7s linear infinite;
+}
+
+@keyframes request-progress-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(270%); }
+}
+
+@keyframes loading-status-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .request-progress::after {
+    width: 100%;
+    animation: none;
+  }
+
+  .loading-status[data-loading]::before {
+    animation: none;
+  }
+}
+
 .approval-notice {
   padding: 14px;
   border: 1px solid var(--line);

@@ -5,9 +5,12 @@ const email = document.querySelector('#email');
 const password = document.querySelector('#password');
 const confirmPassword = document.querySelector('#confirmPassword');
 const registrationStatus = document.querySelector('#status');
+const submit = form.querySelector('button[type="submit"]');
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (submit.disabled || !(await confirmAction('Are you sure you want to create this account?'))) return;
+  submit.disabled = true;
   try {
     const result = await postJSON('/auth/register', {
       username: username.value,
@@ -22,5 +25,7 @@ form.addEventListener('submit', async event => {
     form.reset();
   } catch (reason) {
     error.textContent = reason.message;
+  } finally {
+    submit.disabled = false;
   }
 });

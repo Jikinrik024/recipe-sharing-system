@@ -23,6 +23,7 @@ function handle_api(string $path, string $method, PDO $pdo): void {
         elseif ($path === 'admin/deletion-requests' && $method === 'GET') list_deletion_requests($pdo);
         elseif ($method === 'POST' && preg_match('~^admin/users/([1-9][0-9]*)/manage$~D', $path, $match)) manage_admin_user($pdo, (int) $match[1]);
         elseif ($method === 'POST' && preg_match('~^admin/recipes/([1-9][0-9]*)/reject$~D', $path, $match)) reject_recipe($pdo, (int) $match[1]);
+        elseif ($method === 'DELETE' && preg_match('~^admin/recipes/([1-9][0-9]*)$~D', $path, $match)) delete_published_recipe_as_admin($pdo, (int) $match[1]);
         elseif ($method === 'POST' && preg_match('~^admin/deletion-requests/([1-9][0-9]*)/resolve$~D', $path, $match)) resolve_removal($pdo, (int) $match[1]);
         elseif (($parts[0] ?? '') === 'recipes' && $id && !isset($parts[2]) && $method === 'GET') get_recipe($pdo, $id);
         elseif (($parts[0] ?? '') === 'recipes' && $id && !isset($parts[2]) && $method === 'DELETE') delete_recipe($pdo, $id);

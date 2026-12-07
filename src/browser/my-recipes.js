@@ -13,14 +13,14 @@ async function manageRecipe(button, action) {
   }
 }
 
-managedRecipes.addEventListener('click', event => {
+managedRecipes.addEventListener('click', async event => {
   const button = event.target.closest('button[data-recipe-action]');
-  if (!button) return;
+  if (!button || button.disabled) return;
   const card = button.closest('[data-recipe-id]');
   const path = '/recipes/' + card.dataset.recipeId;
   const action = button.dataset.recipeAction;
   if (action === 'delete') {
-    if (confirm('Permanently delete this recipe?')) {
+    if (await confirmAction('Are you sure you want to permanently delete this recipe?')) {
       manageRecipe(button, () => api(path, { method: 'DELETE' }));
     }
     return;
@@ -28,12 +28,13 @@ managedRecipes.addEventListener('click', event => {
   manageRecipe(button, () => postJSON(path + '/visibility', { visible: action === 'show' }));
 });
 
-managedRecipes.addEventListener('submit', event => {
+managedRecipes.addEventListener('submit', async event => {
   const form = event.target;
   if (!form.matches('.removal-form')) return;
   event.preventDefault();
-  const button = event.submitter;
-  const choice = button ? button.value : 'appeal';
+  const button = event.submitter || form.querySelector('button');
+  if (button.disabled) return;
+  const choice = button.value;
   const message = form.elements.namedItem('message');
   message.setCustomValidity('');
   if (choice === 'appeal' && !message.value.trim()) {
@@ -42,8 +43,9 @@ managedRecipes.addEventListener('submit', event => {
     message.setCustomValidity('');
     return;
   }
-  if (choice === 'accept' && !confirm('Accept removal of this recipe?')) return;
-  manageRecipe(button || form.querySelector('button'), () => postJSON('/deletions/' + form.dataset.requestId + '/respond', {
+  const question = choice === 'accept' ? 'Are you sure you want to accept removal of this recipe?' : 'Are you sure you want to submit this appeal?';
+  if (!(await confirmAction(question))) return;
+  manageRecipe(button, () => postJSON('/deletions/' + form.dataset.requestId + '/respond', {
     choice,
     message: message.value,
   }));

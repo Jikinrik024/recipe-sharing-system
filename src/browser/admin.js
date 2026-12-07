@@ -26,7 +26,7 @@ adminWorkspace.addEventListener('submit', async event => {
   if (!form.matches('form[data-admin-path]')) return;
   event.preventDefault();
   const button = event.submitter || form.querySelector('button');
-  if (button.disabled || (button.dataset.confirm && !confirm(button.dataset.confirm))) return;
+  if (button.disabled || (button.dataset.confirm && !(await confirmAction(button.dataset.confirm)))) return;
 
   const values = Object.fromEntries(new FormData(form));
   if (button.name) values[button.name] = button.value;

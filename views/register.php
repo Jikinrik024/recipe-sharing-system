@@ -8,7 +8,7 @@
     <label>Email<input id="email" type="email" maxlength="100" autocomplete="email" required></label>
     <label>Password<input id="password" type="password" minlength="8" autocomplete="new-password" required></label>
     <label>Confirm password<input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></label>
-    <button>Create account</button>
+    <button type="submit">Create account</button>
     <p>Already registered? <a href="<?= url('/login') ?>">Log in</a></p>
   </form>
 </main>

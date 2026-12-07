@@ -40,6 +40,8 @@ function ratingPanel(recipe, user) {
     button.className = value <= Number(recipe.my_rating || 0) ? 'selected' : '';
     button.title = `${value} star${value === 1 ? '' : 's'}`;
     button.onclick = async () => {
+      if (button.disabled || !(await confirmAction(`Are you sure you want to rate this recipe ${button.title}?`))) return;
+      button.disabled = true;
       try {
         const result = await postJSON(`/recipes/${recipe.id}/rating`, { rating: value });
         recipe.my_rating = value;
@@ -51,6 +53,8 @@ function ratingPanel(recipe, user) {
         });
       } catch (error) {
         alert(error.message);
+      } finally {
+        button.disabled = false;
       }
     };
     controls.append(button);
@@ -96,6 +100,8 @@ function commentsPanel(recipe, user) {
     form.append(input, error, submit);
     form.onsubmit = async event => {
       event.preventDefault();
+      if (submit.disabled || !(await confirmAction('Are you sure you want to post this comment?'))) return;
+      submit.disabled = true;
       try {
         const comment = await postJSON(
           `/recipes/${recipe.id}/comments`,
@@ -107,6 +113,8 @@ function commentsPanel(recipe, user) {
         error.textContent = '';
       } catch (reason) {
         error.textContent = reason.message;
+      } finally {
+        submit.disabled = false;
       }
     };
     panel.append(form);
@@ -173,6 +181,9 @@ async function load() {
     showSavedState(recipeData.is_saved);
     if (user) {
       save.onclick = async () => {
+        const isSaved = save.getAttribute('aria-pressed') === 'true';
+        const question = isSaved ? 'Are you sure you want to remove this recipe from Saved?' : 'Are you sure you want to save this recipe?';
+        if (save.disabled || !(await confirmAction(question))) return;
         save.disabled = true;
         try {
           const result = await postJSON(`/recipes/${recipeData.id}/save`, {});
@@ -218,13 +229,14 @@ async function load() {
       remove.className = 'danger';
       remove.textContent = 'Delete recipe';
       remove.onclick = async () => {
-        if (confirm('Delete this recipe permanently?')) {
-          try {
-            await api(`/recipes/${recipeData.id}`, { method: 'DELETE' });
-            location.href = url('/my-recipes');
-          } catch (error) {
-            alert(error.message);
-          }
+        if (remove.disabled || !(await confirmAction('Are you sure you want to permanently delete this recipe?'))) return;
+        remove.disabled = true;
+        try {
+          await api(`/recipes/${recipeData.id}`, { method: 'DELETE' });
+          location.href = url('/my-recipes');
+        } catch (error) {
+          alert(error.message);
+          remove.disabled = false;
         }
       };
       if (recipeData.status !== 'pending_deletion') actions.append(remove);

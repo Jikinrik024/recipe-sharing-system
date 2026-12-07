@@ -42,7 +42,7 @@ $removalReasons = removal_reason_options();
           <div class="admin-decisions">
             <form class="recipe-actions" data-admin-path="/admin/recipes/<?= $id ?>/approve">
               <input type="hidden" name="revision" value="<?= (int) $recipe['revision'] ?>">
-              <button>Approve and publish</button>
+              <button data-confirm="Are you sure you want to approve and publish this recipe?">Approve and publish</button>
             </form>
             <details>
               <summary>Reject submission</summary>
@@ -65,7 +65,7 @@ $removalReasons = removal_reason_options();
                 </select>
               </label>
               <label>Details<textarea name="details" rows="2" maxlength="400" placeholder="Required for Other policy violation"></textarea></label>
-              <button>Request removal</button>
+              <button data-confirm="Are you sure you want to request removal of this recipe?">Request removal</button>
             </form>
           </details>
         <?php elseif ($recipe['status'] === 'pending_deletion'): ?>

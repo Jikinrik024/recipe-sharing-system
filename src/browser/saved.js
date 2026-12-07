@@ -14,6 +14,7 @@
       remove.type = 'button';
       remove.textContent = 'Remove from Saved';
       remove.addEventListener('click', async () => {
+        if (remove.disabled || !(await confirmAction('Are you sure you want to remove this recipe from Saved?'))) return;
         remove.disabled = true;
         error.textContent = '';
         try {

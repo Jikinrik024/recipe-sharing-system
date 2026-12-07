@@ -94,12 +94,18 @@ document.querySelector('#addStep').addEventListener('click', () => appendRecipeR
 recipeForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (recipeSubmit.disabled) return;
+  const formData = new FormData(recipeForm);
+  const images = recipeForm.elements.namedItem('images').files;
+  const actions = [recipeId ? 'save these recipe changes' : 'submit this recipe for approval'];
+  if (images.length) actions.push('upload the selected photos');
+  if (formData.has('remove_images[]')) actions.push('remove the marked photos');
+  if (!(await confirmAction('Are you sure you want to ' + actions.join(' and ') + '?'))) return;
+
   recipeSubmit.disabled = true;
   recipeFormError.textContent = '';
   try {
-    const formData = new FormData(recipeForm);
     formData.delete('images');
-    for (const file of recipeForm.elements.namedItem('images').files) {
+    for (const file of images) {
       formData.append('images[]', file);
     }
     formData.set('ingredients', JSON.stringify(recipeRows(ingredientRows)));

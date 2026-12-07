@@ -14,6 +14,7 @@ if (str_starts_with($view, 'admin/')) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> · Savore</title>
+<link rel="icon" type="image/png" href="<?= url('/assets/images/savore-logo.png') ?>">
 <?php foreach ($stylesheets as $stylesheet): ?>
 <link rel="stylesheet" href="<?= url('/assets/css/' . $stylesheet . '.css') ?>">
 <?php endforeach; ?>
@@ -21,6 +22,7 @@ if (str_starts_with($view, 'admin/')) {
 <script src="<?= url('/assets/js/app.js') ?>"></script>
 </head>
 <body>
+<div id="requestProgress" class="request-progress" role="progressbar" aria-label="Loading data" hidden></div>
 <header class="site-header"><nav class="container nav" aria-label="Main navigation">
   <a class="brand" href="<?= url('/') ?>" aria-label="Savore home">
     <img src="<?= url('/assets/images/savore-logo.png') ?>" alt="Savore" width="547" height="231">
@@ -50,7 +52,7 @@ if (str_starts_with($view, 'admin/')) {
       <?php if ($user['role'] === 'admin'): ?>
         <a href="<?= url('/admin') ?>">Admin</a>
       <?php endif; ?>
-      <button id="logout">Log out</button>
+      <button id="logout" type="button">Log out</button>
     <?php else: ?>
       <a href="<?= url('/login') ?>">Log in</a>
       <a class="button" href="<?= url('/register') ?>">Sign up</a>
@@ -58,5 +60,14 @@ if (str_starts_with($view, 'admin/')) {
   </div>
 </nav></header>
   <?= $content ?>
+<dialog id="actionConfirmation" class="confirmation-dialog" aria-labelledby="confirmationQuestion">
+  <form method="dialog">
+    <p id="confirmationQuestion"></p>
+    <div class="confirmation-actions">
+      <button type="submit" value="no" autofocus>No</button>
+      <button type="submit" value="yes">Yes</button>
+    </div>
+  </form>
+</dialog>
 </body>
 </html>

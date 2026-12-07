@@ -43,7 +43,7 @@ $results = admin_removals_page($pdo, $query['status']);
             <label>Decision note<textarea name="note" rows="2" maxlength="500" placeholder="Optional note for the owner"></textarea></label>
             <div class="recipe-actions">
               <button name="decision" value="restore"><?= $request['previous_status'] === 'hidden' ? 'Dismiss and keep hidden' : 'Dismiss and restore' ?></button>
-              <button name="decision" value="remove" class="danger" data-confirm="Uphold removal of this recipe?">Uphold removal</button>
+              <button name="decision" value="remove" class="danger" data-confirm="Are you sure you want to uphold removal of this recipe?">Uphold removal</button>
             </div>
           </form>
         <?php endif; ?>

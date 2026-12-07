@@ -3,14 +3,47 @@
 const BASE = SAVORE.base;
 const API = `${BASE}/api`;
 let csrfToken = SAVORE.csrf || '';
+let pendingRequests = 0;
+let progressTimer;
+let confirmationPending = false;
+
+function confirmAction(question) {
+  const dialog = document.querySelector('#actionConfirmation');
+  if (!dialog || confirmationPending) return Promise.resolve(false);
+  dialog.querySelector('#confirmationQuestion').textContent = question;
+  dialog.returnValue = 'no';
+  dialog.showModal();
+  confirmationPending = true;
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => {
+      confirmationPending = false;
+      resolve(dialog.returnValue === 'yes');
+    }, { once: true });
+  });
+}
+
+function setRequestProgress(visible) {
+  const progress = document.querySelector('#requestProgress');
+  if (progress) progress.hidden = !visible;
+}
 
 async function api(path, options = {}) {
   const headers = new Headers(options.headers || {});
   if (csrfToken && ['POST', 'PUT', 'PATCH', 'DELETE'].includes((options.method || 'GET').toUpperCase())) headers.set('X-CSRF-Token', csrfToken);
-  const response = await fetch(API + path, { ...options, headers, credentials: 'same-origin' });
-  const payload = await response.json().catch(() => ({ success: false, message: 'Invalid server response' }));
-  if (!payload.success) throw new Error(payload.message || 'Request failed');
-  return payload.data;
+  if (pendingRequests++ === 0) {
+    progressTimer = setTimeout(() => setRequestProgress(true), 150);
+  }
+  try {
+    const response = await fetch(API + path, { ...options, headers, credentials: 'same-origin' });
+    const payload = await response.json().catch(() => ({ success: false, message: 'Invalid server response' }));
+    if (!payload.success) throw new Error(payload.message || 'Request failed');
+    return payload.data;
+  } finally {
+    if (--pendingRequests === 0) {
+      clearTimeout(progressTimer);
+      setRequestProgress(false);
+    }
+  }
 }
 async function postJSON(path, body) { return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
 function url(path) { return BASE + path; }
@@ -39,7 +72,19 @@ function card(recipe, index = 0) {
 
 document.addEventListener('DOMContentLoaded', () => {
   const logout = document.querySelector('#logout');
-  if (logout) logout.addEventListener('click', async () => { await postJSON('/auth/logout', {}); location.href = url('/'); });
+  if (logout) {
+    logout.addEventListener('click', async () => {
+      if (logout.disabled || !(await confirmAction('Are you sure you want to log out?'))) return;
+      logout.disabled = true;
+      try {
+        await postJSON('/auth/logout', {});
+        location.href = url('/');
+      } catch (error) {
+        alert(error.message);
+        logout.disabled = false;
+      }
+    });
+  }
 
   const accountMenu = document.querySelector('#accountMenu');
   if (!accountMenu) return;
