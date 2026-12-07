@@ -308,13 +308,13 @@ function catalog_filters(PDO $pdo): array {
     return $filters;
 }
 
-function get_recipe(PDO $pdo, int $id): void {
+function load_recipe(PDO $pdo, int $id): ?array {
     $recipe = timed('recipe', function () use ($pdo, $id) {
         $stmt = $pdo->prepare("SELECT r.*,u.username,c.name category_name,cu.name cuisine_name,COALESCE(rs.average_rating,0) average_rating,COALESCE(rs.rating_count,0) rating_count FROM recipes r JOIN users u ON u.id=r.user_id LEFT JOIN categories c ON c.id=r.category_id LEFT JOIN cuisines cu ON cu.id=r.cuisine_id LEFT JOIN (SELECT recipe_id,ROUND(AVG(rating),1) average_rating,COUNT(*) rating_count FROM recipe_ratings GROUP BY recipe_id) rs ON rs.recipe_id=r.id WHERE r.id=?");
         $stmt->execute([$id]);
         return $stmt->fetch();
     });
-    if (!$recipe || ($recipe['status'] !== 'active' && (int) ($_SESSION['user_id'] ?? 0) !== (int) ($recipe['user_id'] ?? 0) && ($_SESSION['role'] ?? '') !== 'admin')) json_response(false, null, 'Recipe not found', 404);
+    if (!$recipe || ($recipe['status'] !== 'active' && (int) ($_SESSION['user_id'] ?? 0) !== (int) ($recipe['user_id'] ?? 0) && ($_SESSION['role'] ?? '') !== 'admin')) return null;
     foreach (['ingredients' => 'recipe_ingredients', 'steps' => 'recipe_steps', 'images' => 'recipe_images'] as $key => $table) {
         $orderBy = $key === 'steps' ? 'step_number' : ($key === 'images' ? 'sort_order' : 'id');
         $q = $pdo->prepare("SELECT * FROM {$table} WHERE recipe_id=? ORDER BY {$orderBy}");
@@ -337,6 +337,12 @@ function get_recipe(PDO $pdo, int $id): void {
             $recipe['is_saved'] = $saved->fetchColumn() !== false;
         }
     }
+    return $recipe;
+}
+
+function get_recipe(PDO $pdo, int $id): void {
+    $recipe = load_recipe($pdo, $id);
+    if (!$recipe) json_response(false, null, 'Recipe not found', 404);
     json_response(true, $recipe);
 }
 function list_metadata(PDO $pdo, string $type): void {

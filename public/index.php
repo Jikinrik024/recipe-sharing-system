@@ -76,7 +76,7 @@ if ($isApi) {
 
 if ($method !== 'GET') { finish_response(); http_response_code(405); echo 'Method not allowed'; exit; }
 
-if (in_array($path, ['/catalog', '/create', '/recipe/edit', '/my-recipes'], true)) {
+if (in_array($path, ['/catalog', '/recipe', '/create', '/recipe/edit', '/my-recipes'], true)) {
     require $root . '/src/controllers/RecipeController.php';
 }
 if ($path === '/admin' || str_starts_with($path, '/admin/')) {
