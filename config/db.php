@@ -32,6 +32,8 @@ if ($databaseUrl !== '') {
     $password = rawurldecode($connection['pass'] ?? '');
 
     if ($driver === 'pgsql') {
+        // Keep bound parameters without a named statement tied to one pooler connection.
+        $options[PHP_VERSION_ID >= 80500 ? Pdo\Pgsql::ATTR_DISABLE_PREPARES : PDO::PGSQL_ATTR_DISABLE_PREPARES] = true;
         parse_str($connection['query'] ?? '', $query);
         $sslMode = $query['sslmode'] ?? 'require';
         if (!in_array($sslMode, ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'], true)) {
@@ -47,6 +49,7 @@ if ($databaseUrl !== '') {
 
 $driver = $settings['driver'] ?? 'mysql';
 if ($driver === 'pgsql') {
+    $options[PHP_VERSION_ID >= 80500 ? Pdo\Pgsql::ATTR_DISABLE_PREPARES : PDO::PGSQL_ATTR_DISABLE_PREPARES] = true;
     $sslMode = $settings['sslmode'] ?? 'require';
     if (!in_array($sslMode, ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'], true)) {
         throw new RuntimeException('Unsupported PostgreSQL sslmode in config/local.php');

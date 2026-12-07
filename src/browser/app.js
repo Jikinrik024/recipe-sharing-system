@@ -25,8 +25,9 @@ function card(recipe, index = 0) {
   const tags = [recipe.category_name, recipe.cuisine_name].filter(Boolean).map(escapeHtml).join(' · ');
   const rating = Number(recipe.rating_count) ? `★ ${recipe.average_rating} (${recipe.rating_count})` : 'No ratings yet';
   const link = url('/recipe?id=' + recipe.id);
+  const label = escapeHtml(recipe.title).replaceAll('"', '&quot;');
   return `<article class="card">
-    <a href="${link}">${cover}</a>
+    <a href="${link}" aria-label="${label}">${cover}</a>
     <div class="card-body">
       <p class="meta">by ${escapeHtml(recipe.username)}</p>
       <h2><a href="${link}">${escapeHtml(recipe.title)}</a></h2>

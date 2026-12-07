@@ -14,11 +14,14 @@ if (str_starts_with($view, 'admin/')) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> · Savore</title>
+<?php if ($view === 'home' || $view === 'catalog'): ?>
+<meta name="description" content="<?= e($view === 'catalog' ? 'Browse community recipes by dish type, cuisine, taste, or rating on Savore.' : 'Discover recipes shared by home cooks, save your favorites, and share your own on Savore.') ?>">
+<?php endif; ?>
 <?php foreach ($stylesheets as $stylesheet): ?>
 <link rel="stylesheet" href="<?= url('/assets/css/' . $stylesheet . '.css') ?>">
 <?php endforeach; ?>
 <script>window.SAVORE = <?= json_encode(['base' => base_url(), 'user' => $user, 'csrf' => $csrf], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
-<script src="<?= url('/assets/js/app.js') ?>"></script>
+<script src="<?= url('/assets/js/app.js') ?>" defer></script>
 </head>
 <body>
 <header class="site-header"><nav class="container nav" aria-label="Main navigation">
