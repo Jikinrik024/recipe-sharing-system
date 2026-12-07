@@ -129,7 +129,15 @@ async function load() {
     const root = recipe;
     root.append(element('p', `by ${recipeData.username}`), element('h1', recipeData.title));
     if (recipeData.status === 'pending_approval') {
-      const notice = element('p', 'This recipe is awaiting admin approval and is not visible in Discover yet.');
+      const notice = element('p', 'This recipe is awaiting admin approval before appearing in the catalog.');
+      notice.className = 'approval-notice';
+      root.append(notice);
+    } else if (recipeData.status === 'hidden') {
+      const notice = element('p', 'This recipe is hidden from the catalog.');
+      notice.className = 'approval-notice';
+      root.append(notice);
+    } else if (recipeData.status === 'rejected') {
+      const notice = element('p', 'Submission rejected. ' + (recipeData.rejection_reason || ''));
       notice.className = 'approval-notice';
       root.append(notice);
     }
@@ -160,14 +168,21 @@ async function load() {
     }
 
     const save = document.createElement('button');
-    save.textContent = 'Save recipe';
+    function showSavedState(isSaved) {
+      save.textContent = isSaved ? 'Remove from Saved' : 'Save recipe';
+      save.setAttribute('aria-pressed', String(isSaved));
+    }
+    showSavedState(recipeData.is_saved);
     if (user) {
       save.onclick = async () => {
+        save.disabled = true;
         try {
           const result = await postJSON(`/recipes/${recipeData.id}/save`, {});
-          save.textContent = result.saved ? 'Saved' : 'Save recipe';
+          showSavedState(result.saved);
         } catch (error) {
           alert(error.message);
+        } finally {
+          save.disabled = false;
         }
       };
     } else {
@@ -196,6 +211,11 @@ async function load() {
     }
 
     if (user && user.id === +recipeData.user_id) {
+      const actions = document.createElement('div');
+      actions.className = 'recipe-actions';
+      const dashboard = element('a', 'My Recipes');
+      dashboard.href = url('/my-recipes');
+      actions.append(dashboard);
       const remove = document.createElement('button');
       remove.className = 'danger';
       remove.textContent = 'Delete recipe';
@@ -203,13 +223,14 @@ async function load() {
         if (confirm('Delete this recipe permanently?')) {
           try {
             await api(`/recipes/${recipeData.id}`, { method: 'DELETE' });
-            location.href = url('/');
+            location.href = url('/my-recipes');
           } catch (error) {
             alert(error.message);
           }
         }
       };
-      root.append(remove);
+      if (recipeData.status !== 'pending_deletion') actions.append(remove);
+      root.append(actions);
     }
   } catch (error) {
     recipe.append(element('p', error.message));

@@ -18,7 +18,7 @@ form.addEventListener('submit', async event => {
       username: username.value,
       password: password.value,
     });
-    location.href = url('/');
+    location.href = url('/account');
   } catch (reason) {
     error.textContent = reason.message;
   }

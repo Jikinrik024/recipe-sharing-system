@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
   email_verified_at TIMESTAMP NULL DEFAULT NULL,
   password_hash VARCHAR(255) NOT NULL,
   role ENUM('user','admin') NOT NULL DEFAULT 'user',
+  suspended_at TIMESTAMP NULL DEFAULT NULL,
+  session_version INT NOT NULL DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS account_email_tokens (
@@ -34,7 +36,10 @@ CREATE TABLE IF NOT EXISTS recipes (
   description TEXT, category_id INT NULL, cuisine_id INT NULL, prep_time INT NOT NULL DEFAULT 0,
   cook_time INT NOT NULL DEFAULT 0, servings INT NOT NULL DEFAULT 1,
   difficulty ENUM('easy','medium','hard') NOT NULL DEFAULT 'easy',
-  status ENUM('active','pending_approval','pending_deletion','removed') NOT NULL DEFAULT 'pending_approval',
+  taste VARCHAR(10) NULL CHECK (taste IN ('sweet', 'savory', 'sour', 'spicy')),
+  status ENUM('active','pending_approval','pending_deletion','removed','hidden','rejected') NOT NULL DEFAULT 'pending_approval',
+  revision INT NOT NULL DEFAULT 1,
+  rejection_reason VARCHAR(500) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
@@ -78,7 +83,9 @@ CREATE TABLE IF NOT EXISTS recipe_comments (
 CREATE TABLE IF NOT EXISTS deletion_requests (
   id INT AUTO_INCREMENT PRIMARY KEY, recipe_id INT NOT NULL, admin_id INT NOT NULL,
   reason VARCHAR(500) NOT NULL, status ENUM('pending','accepted','appealed','finalized','rejected') NOT NULL DEFAULT 'pending',
-  owner_response VARCHAR(500) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, resolved_at TIMESTAMP NULL,
+  owner_response VARCHAR(1000) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, resolved_at TIMESTAMP NULL,
+  previous_status VARCHAR(20) NOT NULL DEFAULT 'active',
+  resolution_note VARCHAR(500) NULL,
   FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE, FOREIGN KEY (admin_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS admin_logs (
@@ -90,5 +97,5 @@ INSERT IGNORE INTO users (username, password_hash, role)
 VALUES ('admin_jikpogi', '$2y$10$/URwFNlwh576blri1.hgz.GPRc59q6mQDkMtcM9AFUZsYX4rSG27S', 'admin');
 INSERT IGNORE INTO users (username, password_hash, role)
 VALUES ('admin_savore', '$2y$10$amU1w3A5pV44jp6My6StK.cp4xXm95C9iWEka2tTQl3oHOj6MUrCa', 'admin');
-INSERT IGNORE INTO categories (name) VALUES ('Breakfast'),('Lunch'),('Dinner'),('Dessert'),('Snack');
+INSERT IGNORE INTO categories (name) VALUES ('Breakfast'),('Lunch'),('Dinner'),('Dessert'),('Snack'),('Appetizer'),('Main Dish'),('Side Dish');
 INSERT IGNORE INTO cuisines (name) VALUES ('Filipino'),('Japanese'),('Italian'),('American'),('Korean');

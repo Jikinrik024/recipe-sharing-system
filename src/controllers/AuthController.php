@@ -103,9 +103,13 @@ function login(PDO $pdo): void {
     if (!$user || !password_verify(is_string($in['password'] ?? null) ? $in['password'] : '', $user['password_hash'])) {
         json_response(false, null, 'Wrong username or password', 401);
     }
+    if ($user['suspended_at'] !== null) json_response(false, null, 'This account is suspended', 403);
     session_regenerate_id(true);
-    $_SESSION['user_id'] = (int) $user['id'];
-    $_SESSION['role'] = $user['role'];
+    $_SESSION = [
+        'user_id' => (int) $user['id'],
+        'role' => $user['role'],
+        'session_version' => (int) $user['session_version'],
+    ];
     json_response(true, [
         'id' => (int) $user['id'],
         'username' => $user['username'],
@@ -116,85 +120,113 @@ function login(PDO $pdo): void {
 }
 
 function me(PDO $pdo): void {
-    $id = require_login();
-    $stmt = $pdo->prepare('SELECT id, username, role, email, email_verified_at FROM users WHERE id = ?');
-    $stmt->execute([$id]);
-    $user = $stmt->fetch();
+    $user = current_user($pdo);
     if (!$user) json_response(false, null, 'Please log in', 401);
     $user['email_verified'] = $user['email_verified_at'] !== null;
     $user['csrfToken'] = csrf_token();
     json_response(true, $user);
 }
 
+function update_profile(PDO $pdo): void {
+    $userId = require_login();
+    require_csrf();
+    $value = input()['username'] ?? null;
+    $username = is_string($value) ? trim($value) : '';
+    if ($username === '' || mb_strlen($username) > 50) {
+        json_response(false, null, 'Enter a username of up to 50 characters', 422);
+    }
+
+    $check = $pdo->prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id <> ?');
+    $check->execute([$username, $userId]);
+    if ($check->fetchColumn() !== false) json_response(false, null, 'Username already used', 409);
+    try {
+        $pdo->prepare('UPDATE users SET username = ? WHERE id = ?')->execute([$username, $userId]);
+    } catch (PDOException $e) {
+        if (in_array($e->getCode(), ['23000', '23505'], true)) {
+            json_response(false, null, 'Username already used', 409);
+        }
+        throw $e;
+    }
+    json_response(true, ['username' => $username], 'Profile updated');
+}
+
 function update_account_email(PDO $pdo): void {
     $userId = require_login();
     require_csrf();
     $email = normalized_email(input()['email'] ?? null);
-    if ($email === null) json_response(false, null, 'Enter a valid email address', 422);
-    if (email_token_rate_limited($pdo, $userId, 'verify_email')) {
-        json_response(false, null, 'Please wait one minute before requesting another verification email', 429);
-    }
-
-    $check = $pdo->prepare('SELECT id FROM users WHERE LOWER(email) = ? AND id <> ?');
-    $check->execute([$email, $userId]);
-    if ($check->fetch()) json_response(false, null, 'Email already in use', 409);
-
-    $pdo->beginTransaction();
-    try {
-        $pdo->prepare('UPDATE users SET email = ?, email_verified_at = NULL WHERE id = ?')->execute([$email, $userId]);
-        $token = create_email_token($pdo, $userId, 'verify_email');
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        throw $e;
-    }
-
-    $stmt = $pdo->prepare('SELECT username FROM users WHERE id = ?');
-    $stmt->execute([$userId]);
-    $username = (string) $stmt->fetchColumn();
-    $emailSent = true;
-    try {
-        send_verification_email($email, $username, $token);
-    } catch (Throwable $e) {
-        $emailSent = false;
-        error_log('Account verification email failed for user ' . $userId . ': ' . $e->getMessage());
-    }
-    json_response(true, ['email_sent' => $emailSent], $emailSent
-        ? 'Email updated. Check your inbox to verify it.'
-        : 'Email updated, but the verification message could not be sent. Please try again later.');
+    if ($email === null || strlen($email) > 100) json_response(false, null, 'Enter a valid email address', 422);
+    issue_account_verification($pdo, $userId, $email);
 }
 
 function resend_verification_email(PDO $pdo): void {
     $userId = require_login();
     require_csrf();
-    $stmt = $pdo->prepare('SELECT username, email, email_verified_at FROM users WHERE id = ?');
-    $stmt->execute([$userId]);
-    $user = $stmt->fetch();
-    if (!$user) json_response(false, null, 'Please log in', 401);
-    if (empty($user['email'])) json_response(false, null, 'Add an email address to your account first', 422);
-    if ($user['email_verified_at'] !== null) json_response(true, ['email_sent' => false], 'Your email is already verified');
-    if (email_token_rate_limited($pdo, $userId, 'verify_email')) {
-        json_response(false, null, 'Please wait one minute before requesting another verification email', 429);
-    }
+    issue_account_verification($pdo, $userId, null);
+}
 
+function issue_account_verification(PDO $pdo, int $userId, ?string $newEmail, ?int $adminId = null): void {
     $pdo->beginTransaction();
     try {
+        $stmt = $pdo->prepare('SELECT username, email, email_verified_at, role, suspended_at FROM users WHERE id = ? FOR UPDATE');
+        $stmt->execute([$userId]);
+        $user = $stmt->fetch();
+        if (!$user) {
+            $pdo->rollBack();
+            if ($adminId !== null) json_response(false, null, 'Account not found', 404);
+            json_response(false, null, 'Please log in', 401);
+        }
+        if ($user['suspended_at'] !== null || ($adminId !== null && $user['role'] === 'admin')) {
+            $pdo->rollBack();
+            json_response(false, null, 'Verification is unavailable for this account', 403);
+        }
+
+        $email = $newEmail ?? $user['email'];
+        if (!$email) {
+            $pdo->rollBack();
+            json_response(false, null, 'Add an email address to your account first', 422);
+        }
+        $changed = $email !== normalized_email($user['email']);
+        if (!$changed && $user['email_verified_at'] !== null) {
+            $pdo->commit();
+            json_response(true, ['email_sent' => false, 'email_verified' => true], 'Your email is already verified');
+        }
+        if (email_token_rate_limited($pdo, $userId, 'verify_email')) {
+            $pdo->rollBack();
+            json_response(false, null, 'Please wait one minute before requesting another verification email', 429);
+        }
+
+        if ($changed) {
+            $check = $pdo->prepare('SELECT id FROM users WHERE LOWER(email) = ? AND id <> ?');
+            $check->execute([$email, $userId]);
+            if ($check->fetchColumn() !== false) {
+                $pdo->rollBack();
+                json_response(false, null, 'Email already in use', 409);
+            }
+            $pdo->prepare('UPDATE users SET email = ?, email_verified_at = NULL WHERE id = ?')->execute([$email, $userId]);
+            $pdo->prepare("DELETE FROM account_email_tokens WHERE user_id = ? AND purpose = 'password_reset'")->execute([$userId]);
+        }
         $token = create_email_token($pdo, $userId, 'verify_email');
+        if ($adminId !== null) {
+            log_admin_action($pdo, $adminId, 'request_email_verification', 'user', $userId, 'Requested an email verification link');
+        }
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($e instanceof PDOException && in_array($e->getCode(), ['23000', '23505'], true)) {
+            json_response(false, null, 'Email already in use', 409);
+        }
         throw $e;
     }
 
-    $emailSent = true;
     try {
-        send_verification_email($user['email'], $user['username'], $token);
+        send_verification_email($email, $user['username'], $token);
+        $sent = true;
     } catch (Throwable $e) {
-        $emailSent = false;
-        error_log('Verification email resend failed for user ' . $userId . ': ' . $e->getMessage());
+        error_log('Account verification email failed for user ' . $userId . ': ' . $e->getMessage());
+        $sent = false;
     }
-    json_response(true, ['email_sent' => $emailSent], $emailSent
-        ? 'Verification email sent'
+    json_response(true, ['email_sent' => $sent, 'email_verified' => false], $sent
+        ? 'Verification email sent. Check your inbox.'
         : 'The verification email could not be sent. Please try again later.');
 }
 
@@ -204,18 +236,24 @@ function verify_email(PDO $pdo): void {
         json_response(false, null, 'Invalid or expired verification link', 400);
     }
 
+    $hash = hash('sha256', $token);
+    $find = $pdo->prepare("SELECT user_id FROM account_email_tokens WHERE purpose = 'verify_email' AND token_hash = ? AND expires_at > ?");
+    $find->execute([$hash, time()]);
+    $userId = $find->fetchColumn();
+    if ($userId === false) json_response(false, null, 'Invalid or expired verification link', 400);
+
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare("SELECT user_id FROM account_email_tokens WHERE purpose = 'verify_email' AND token_hash = ? AND expires_at > ?");
-        $stmt->execute([hash('sha256', $token), time()]);
-        $userId = $stmt->fetchColumn();
-        if ($userId === false) {
+        $lock = $pdo->prepare('SELECT email FROM users WHERE id = ? AND suspended_at IS NULL FOR UPDATE');
+        $lock->execute([$userId]);
+        $email = $lock->fetchColumn();
+        $consume = $pdo->prepare("DELETE FROM account_email_tokens WHERE user_id = ? AND purpose = 'verify_email' AND token_hash = ? AND expires_at > ?");
+        $consume->execute([$userId, $hash, time()]);
+        if (!$email || $consume->rowCount() !== 1) {
             $pdo->rollBack();
             json_response(false, null, 'Invalid or expired verification link', 400);
         }
-        $pdo->prepare('UPDATE users SET email_verified_at = CURRENT_TIMESTAMP WHERE id = ? AND email IS NOT NULL')
-            ->execute([(int) $userId]);
-        $pdo->prepare("DELETE FROM account_email_tokens WHERE user_id = ? AND purpose = 'verify_email'")->execute([(int) $userId]);
+        $pdo->prepare('UPDATE users SET email_verified_at = CURRENT_TIMESTAMP WHERE id = ?')->execute([$userId]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -229,18 +267,21 @@ function request_password_reset(PDO $pdo): void {
     $email = normalized_email(input()['email'] ?? null);
     if ($email === null) json_response(false, null, 'Enter a valid email address', 422);
 
-    $stmt = $pdo->prepare('SELECT id, username, email FROM users WHERE LOWER(email) = ? AND email_verified_at IS NOT NULL');
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
-    if ($user && !email_token_rate_limited($pdo, (int) $user['id'], 'password_reset')) {
-        $pdo->beginTransaction();
-        try {
+    $token = null;
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT id, username, email FROM users WHERE LOWER(email) = ? AND email_verified_at IS NOT NULL AND suspended_at IS NULL FOR UPDATE');
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+        if ($user && !email_token_rate_limited($pdo, (int) $user['id'], 'password_reset')) {
             $token = create_email_token($pdo, (int) $user['id'], 'password_reset');
-            $pdo->commit();
-        } catch (Throwable $e) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            throw $e;
         }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    if ($token !== null) {
         try {
             send_password_reset_email($user['email'], $user['username'], $token);
         } catch (Throwable $e) {
@@ -267,18 +308,25 @@ function complete_password_reset(PDO $pdo): void {
     }
     if (!hash_equals($password, $confirmation)) json_response(false, null, 'Password confirmation does not match', 422);
 
+    $hash = hash('sha256', $token);
+    $stmt = $pdo->prepare("SELECT user_id FROM account_email_tokens WHERE purpose = 'password_reset' AND token_hash = ? AND expires_at > ?");
+    $stmt->execute([$hash, time()]);
+    $userId = $stmt->fetchColumn();
+    if ($userId === false) json_response(false, null, 'Invalid or expired reset link', 400);
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare("SELECT user_id FROM account_email_tokens WHERE purpose = 'password_reset' AND token_hash = ? AND expires_at > ?");
-        $stmt->execute([hash('sha256', $token), time()]);
-        $userId = $stmt->fetchColumn();
-        if ($userId === false) {
+        $lock = $pdo->prepare('SELECT id FROM users WHERE id = ? AND suspended_at IS NULL AND email_verified_at IS NOT NULL FOR UPDATE');
+        $lock->execute([$userId]);
+        $eligible = $lock->fetchColumn() !== false;
+        $consume = $pdo->prepare("DELETE FROM account_email_tokens WHERE user_id = ? AND purpose = 'password_reset' AND token_hash = ? AND expires_at > ?");
+        $consume->execute([$userId, $hash, time()]);
+        if (!$eligible || $consume->rowCount() !== 1) {
             $pdo->rollBack();
             json_response(false, null, 'Invalid or expired reset link', 400);
         }
-        $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
-            ->execute([password_hash($password, PASSWORD_DEFAULT), (int) $userId]);
-        $pdo->prepare("DELETE FROM account_email_tokens WHERE user_id = ? AND purpose = 'password_reset'")->execute([(int) $userId]);
+        $pdo->prepare('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?')
+            ->execute([$passwordHash, $userId]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();

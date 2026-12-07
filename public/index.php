@@ -33,19 +33,23 @@ try {
     http_response_code(500); echo 'Server error: could not connect to the database.'; exit;
 }
 
-if (getenv('VERCEL') === '1') {
-    require $root . '/src/helpers/session.php';
-    session_set_save_handler(new DatabaseSessionHandler($pdo), true);
+$publicRead = $method === 'GET' && in_array($path, ['/api/recipes', '/api/meta/categories', '/api/meta/cuisines'], true);
+if (!$publicRead) {
+    $isVercel = getenv('VERCEL') === '1';
+    if ($isVercel) {
+        require $root . '/src/helpers/session.php';
+        session_set_save_handler(new DatabaseSessionHandler($pdo), true);
+    }
+    session_name('savore_session');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => $isVercel || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
 }
-session_name('savore_session');
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path' => '/',
-    'secure' => getenv('VERCEL') === '1' || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
-    'httponly' => true,
-    'samesite' => 'Lax',
-]);
-session_start();
 
 require $root . '/src/helpers/auth.php';
 require $root . '/src/helpers/database.php';
@@ -58,13 +62,19 @@ require $root . '/src/controllers/RecipeController.php';
 require $root . '/src/controllers/AdminController.php';
 require $root . '/src/routes/api.php';
 
-if ($isApi) { handle_api(substr($path, 5), $method, $pdo); exit; }
+if ($isApi) {
+    current_user($pdo);
+    handle_api(substr($path, 5), $method, $pdo);
+    exit;
+}
 
 if ($method !== 'GET') { http_response_code(405); echo 'Method not allowed'; exit; }
 header('X-Content-Type-Options: nosniff');
 
 switch ($path) {
-    case '/':                 render('home', 'Discover'); break;
+    case '/':                 render('home', 'Home'); break;
+    case '/catalog':          render('catalog', 'Recipe catalog'); break;
+    case '/about':            render('about', 'About Us'); break;
     case '/login':            render('login', 'Log in'); break;
     case '/register':         render('register', 'Join'); break;
     case '/account':          render('account', 'Account', ['auth' => true]); break;
@@ -72,9 +82,14 @@ switch ($path) {
     case '/forgot-password':  render('forgot-password', 'Forgot password'); break;
     case '/reset-password':   render('reset-password', 'Reset password'); break;
     case '/create':           render('create', 'Create recipe', ['auth' => true]); break;
+    case '/my-recipes':       render('my-recipes', 'My Recipes', ['auth' => true]); break;
+    case '/recipe/edit':      render('create', 'Edit recipe', ['auth' => true, 'editing' => true]); break;
     case '/saved':            render('saved', 'Saved recipes', ['auth' => true]); break;
     case '/recipe':           render('recipe', 'Recipe'); break;
-    case '/admin/deletions':  render('admin/deletions', 'Moderation', ['admin' => true]); break;
+    case '/admin':
+    case '/admin/users':     render('admin/users', 'User management', ['admin' => true]); break;
+    case '/admin/recipes':   render('admin/recipes', 'Recipe moderation', ['admin' => true]); break;
+    case '/admin/deletions': render('admin/deletions', 'Removal requests', ['admin' => true]); break;
     default:
         http_response_code(404);
         render('not-found', 'Not found');
