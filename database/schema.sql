@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS categories (id INT AUTO_INCREMENT PRIMARY KEY, name V
 CREATE TABLE IF NOT EXISTS cuisines (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL UNIQUE) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS recipes (
   id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, title VARCHAR(150) NOT NULL,
-  description TEXT, category_id INT NULL, cuisine_id INT NULL, prep_time INT NOT NULL DEFAULT 0,
+  description TEXT, materials TEXT, category_id INT NULL, cuisine_id INT NULL, prep_time INT NOT NULL DEFAULT 0,
   cook_time INT NOT NULL DEFAULT 0, servings INT NOT NULL DEFAULT 1,
   difficulty ENUM('easy','medium','hard') NOT NULL DEFAULT 'easy',
   taste VARCHAR(10) NULL CHECK (taste IN ('sweet', 'savory', 'sour', 'spicy')),

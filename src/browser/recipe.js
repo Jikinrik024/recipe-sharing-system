@@ -111,11 +111,14 @@ function recipeSections(recipe) {
   const ingredients = recipe.ingredients.map(ingredient =>
     [ingredient.quantity, ingredient.unit, ingredient.name].filter(Boolean).join(' '));
   const steps = recipe.steps.map(step => step.instruction);
+  const materials = typeof recipe.materials === 'string'
+    ? recipe.materials.split(/\r\n?|\n/).map(item => item.trim()).filter(Boolean)
+    : [];
   const entries = [
     ['ingredients', 'Ingredients', 'ul', ingredients, 'No ingredients listed for this recipe.'],
-    ['materials', 'Materials', 'ul', [], 'No materials listed for this recipe.'],
     ['instructions', 'Instructions', 'ol', steps, 'No instructions listed for this recipe.'],
   ];
+  if (materials.length) entries.splice(1, 0, ['materials', 'Materials', 'ul', materials]);
   const sections = entries.map(([id, label, listType, items, empty], index) => {
     const button = element('button', label);
     button.type = 'button';

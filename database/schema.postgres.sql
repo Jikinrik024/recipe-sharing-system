@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS recipes (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title VARCHAR(150) NOT NULL,
   description TEXT,
+  materials TEXT,
   category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
   cuisine_id INTEGER REFERENCES cuisines(id) ON DELETE SET NULL,
   prep_time INTEGER NOT NULL DEFAULT 0,
