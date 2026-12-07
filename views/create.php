@@ -20,15 +20,24 @@ if ($editing && ($recipeStatus === false || !in_array($recipeStatus, EDITABLE_RE
   </section>
 </main>
 <?php else: ?>
-<main class="container">
-  <form id="recipeForm" class="form" enctype="multipart/form-data" data-recipe-id="<?= $recipeId ?? '' ?>">
+<main>
+  <div class="page-band"><div class="container"><?= $editing ? 'Edit Recipe' : 'Upload' ?></div></div>
+  <div class="container upload-workspace">
+  <a class="back-link" href="<?= url('/my-recipes') ?>"><span aria-hidden="true">←</span> Back to profile</a>
+  <form id="recipeForm" class="form upload-form" enctype="multipart/form-data" data-recipe-id="<?= $recipeId ?? '' ?>">
+    <label class="upload-image"><span aria-hidden="true">＋</span> Insert picture
+      <input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+    </label>
+    <div class="upload-fields">
     <h1><?= $editing ? 'Edit recipe' : 'Add a recipe' ?></h1>
     <?php if ($editing): ?>
       <p>Saving changes sends this recipe back for approval.</p>
     <?php endif; ?>
     <p id="recipeFormError" class="error" role="alert"></p>
+    <h2>Basic Recipe Info</h2>
     <label>Title<input name="title" maxlength="150" required></label>
     <label>Description<textarea name="description" rows="3"></textarea></label>
+    <h2>Category &amp; Filter Tags</h2>
     <div class="form-row">
       <label>
         Dish type
@@ -68,10 +77,6 @@ if ($editing && ($recipeStatus === false || !in_array($recipeStatus, EDITABLE_RE
     <?php if ($editing): ?>
       <div id="existingRecipeImages" class="recipe-edit-images"></div>
     <?php endif; ?>
-    <label>
-      Images
-      <input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple>
-    </label>
     <h2>Ingredients</h2>
     <div id="ingredients"></div>
     <button type="button" id="addIngredient">Add ingredient</button>
@@ -79,7 +84,9 @@ if ($editing && ($recipeStatus === false || !in_array($recipeStatus, EDITABLE_RE
     <div id="steps"></div>
     <button type="button" id="addStep">Add step</button>
     <p><button id="submitRecipe" disabled><?= $editing ? 'Save changes for approval' : 'Submit for approval' ?></button></p>
+    </div>
   </form>
+  </div>
 </main>
 <script src="<?= url('/assets/js/recipe-form.js') ?>" defer></script>
 <?php endif; ?>

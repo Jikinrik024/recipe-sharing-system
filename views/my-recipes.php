@@ -9,11 +9,11 @@ $statusLabels = [
     'removed' => 'Removed',
 ];
 ?>
-<main class="container">
-  <section class="hero">
-    <h1>My Recipes</h1>
-    <a class="button" href="<?= url('/create') ?>">Add a recipe</a>
-  </section>
+<main>
+  <div class="page-band"><div class="container">Profile</div></div>
+  <div class="container profile-workspace">
+    <?php require __DIR__ . '/profile-intro.php'; ?>
+    <a class="create-tile" href="<?= url('/create') ?>"><span aria-hidden="true">＋</span> Upload new recipe</a>
   <p id="manageRecipeError" class="error" role="alert"></p>
   <div class="managed-recipes" id="managedRecipes">
     <?php if (!$recipes): ?>
@@ -74,6 +74,7 @@ $statusLabels = [
         <?php endif; ?>
       </article>
     <?php endforeach; ?>
+  </div>
   </div>
 </main>
 <script src="<?= url('/assets/js/my-recipes.js') ?>" defer></script>

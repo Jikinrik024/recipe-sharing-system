@@ -7,8 +7,10 @@ function element(tag, value = '') {
   return node;
 }
 
-function addSection(root, title, child) {
+function addSection(root, title, child, id) {
   const section = document.createElement('section');
+  section.className = 'recipe-section';
+  section.id = id;
   section.append(element('h2', title), child);
   root.append(section);
 }
@@ -125,19 +127,26 @@ async function load() {
   try {
     const recipeData = await api('/recipes/' + encodeURIComponent(id));
     document.title = recipeData.title + ' · Savore';
-    root.append(element('p', `by ${recipeData.username}`), element('h1', recipeData.title));
+    document.querySelector('#recipeCategory').textContent = recipeData.category_name || 'Recipe';
+    const layout = document.createElement('div');
+    layout.className = 'recipe-layout';
+    const media = document.createElement('div');
+    const content = document.createElement('div');
+    content.append(element('h1', recipeData.title));
+    layout.append(media, content);
+    root.append(layout);
     if (recipeData.status === 'pending_approval') {
       const notice = element('p', 'This recipe is awaiting admin approval before appearing in the catalog.');
       notice.className = 'approval-notice';
-      root.append(notice);
+      content.append(notice);
     } else if (recipeData.status === 'hidden') {
       const notice = element('p', 'This recipe is hidden from the catalog.');
       notice.className = 'approval-notice';
-      root.append(notice);
+      content.append(notice);
     } else if (recipeData.status === 'rejected') {
       const notice = element('p', 'Submission rejected. ' + (recipeData.rejection_reason || ''));
       notice.className = 'approval-notice';
-      root.append(notice);
+      content.append(notice);
     }
 
     const details = [
@@ -149,10 +158,10 @@ async function load() {
     if (details.length) {
       const tags = element('p', details.join(' · '));
       tags.className = 'tags';
-      root.append(tags);
+      content.append(tags);
     }
 
-    if (recipeData.description) root.append(element('p', recipeData.description));
+    if (recipeData.description) content.append(element('p', recipeData.description));
     if (recipeData.images.length) {
       const gallery = document.createElement('div');
       gallery.className = 'gallery';
@@ -162,9 +171,11 @@ async function load() {
         tag.alt = recipeData.title;
         gallery.append(tag);
       });
-      root.append(gallery);
+      media.append(gallery);
     }
 
+    const author = element('p', 'By @' + recipeData.username);
+    media.append(author);
     const save = document.createElement('button');
     function showSavedState(isSaved) {
       save.textContent = isSaved ? 'Remove from Saved' : 'Save recipe';
@@ -187,9 +198,18 @@ async function load() {
       save.onclick = () => location.href = url('/login');
     }
     if (recipeData.status === 'active') {
-      root.append(save, ratingPanel(recipeData, user));
+      content.append(save, ratingPanel(recipeData, user));
     }
 
+    const links = document.createElement('nav');
+    links.className = 'recipe-anchors';
+    links.setAttribute('aria-label', 'Recipe sections');
+    for (const [target, label] of [['ingredients', 'Ingredients'], ['instructions', 'Instructions']]) {
+      const link = element('a', label);
+      link.href = '#' + target;
+      links.append(link);
+    }
+    content.append(links);
     const ingredients = document.createElement('ul');
     recipeData.ingredients.forEach(ingredient => {
       ingredients.append(element(
@@ -197,13 +217,13 @@ async function load() {
         [ingredient.quantity, ingredient.unit, ingredient.name].filter(Boolean).join(' '),
       ));
     });
-    addSection(root, 'Ingredients', ingredients);
+    addSection(content, 'Ingredients', ingredients, 'ingredients');
 
     const steps = document.createElement('ol');
     recipeData.steps.forEach(step => {
       steps.append(element('li', step.instruction));
     });
-    addSection(root, 'Instructions', steps);
+    addSection(content, 'Instructions', steps, 'instructions');
     if (recipeData.status === 'active') {
       root.append(commentsPanel(recipeData, user));
     }

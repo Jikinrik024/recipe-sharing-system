@@ -16,25 +16,26 @@ async function postJSON(path, body) { return api(path, { method: 'POST', headers
 function url(path) { return BASE + path; }
 function imageUrl(path) { return path ? (/^https?:\/\//i.test(path) ? path : `${BASE}/${path}`) : ''; }
 function escapeHtml(value) { const node = document.createElement('span'); node.textContent = value || ''; return node.innerHTML; }
-function card(recipe, index = 0) {
-  const image = imageUrl(recipe.cover);
+
+function card(recipe, index = 0, allowSave = false) {
+  const image = escapeHtml(imageUrl(recipe.cover)).replaceAll('"', '&quot;');
   const loading = index < 3 ? 'eager' : 'lazy';
   const cover = image
     ? `<img src="${image}" alt="" loading="${loading}" decoding="async">`
     : '<div class="placeholder"></div>';
   const tags = [recipe.category_name, recipe.cuisine_name].filter(Boolean).map(escapeHtml).join(' · ');
   const rating = Number(recipe.rating_count) ? `★ ${recipe.average_rating} (${recipe.rating_count})` : 'No ratings yet';
-  const link = url('/recipe?id=' + recipe.id);
-  const label = escapeHtml(recipe.title).replaceAll('"', '&quot;');
+  const link = url('/recipe?id=' + Number(recipe.id));
+  const title = escapeHtml(recipe.title);
+  let save = '';
+  if (allowSave === true) {
+    save = SAVORE.user
+      ? `<button class="card-save" type="button" data-save-recipe="${Number(recipe.id)}" aria-label="Toggle saved recipe"><span aria-hidden="true">♥</span></button>`
+      : `<a class="card-save" href="${url('/login')}" aria-label="Sign in to save this recipe"><span aria-hidden="true">♥</span></a>`;
+  }
   return `<article class="card">
-    <a href="${link}" aria-label="${label}">${cover}</a>
-    <div class="card-body">
-      <p class="meta">by ${escapeHtml(recipe.username)}</p>
-      <h2><a href="${link}">${escapeHtml(recipe.title)}</a></h2>
-      <p class="tags">${tags || 'Community recipe'}</p>
-      <p class="rating">${rating}</p>
-      <p>${escapeHtml(recipe.description || 'A delicious recipe from the Savore community.')}</p>
-    </div>
+    <div class="card-visual"><a href="${link}">${cover}<span class="card-caption"><strong>${title}</strong><small>${tags || 'Community recipe'}</small></span></a>${save}</div>
+    <div class="card-body"><p class="meta">@${escapeHtml(recipe.username)}</p><p class="rating">${rating}</p></div>
   </article>`;
 }
 

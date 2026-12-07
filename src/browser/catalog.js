@@ -5,6 +5,9 @@ const catalogStatus = document.querySelector('#catalogStatus');
 const catalogPages = document.querySelector('#catalogPages');
 const catalogPrevious = document.querySelector('#catalogPrevious');
 const catalogNext = document.querySelector('#catalogNext');
+const catalogFeatured = document.querySelector('#catalogFeatured');
+const catalogHeading = document.querySelector('#catalogHeading');
+const savedStates = new Map();
 const catalogSearch = catalogFilters.elements.namedItem('search');
 let catalogTimer;
 let catalogRequest;
@@ -76,7 +79,13 @@ async function loadCatalog(page = 1, usePrefetch = false) {
       return loadCatalog(page - 1);
     }
     catalogPage = page;
-    catalogGrid.innerHTML = data.recipes.map(card).join('');
+    const selectedCategory = catalogFilters.elements.namedItem('category').selectedOptions[0];
+    catalogHeading.textContent = selectedCategory?.value ? selectedCategory.textContent : 'Recipe Catalog';
+    catalogGrid.innerHTML = data.recipes.map((recipe, index) => card(recipe, index, true)).join('');
+    for (const button of catalogGrid.querySelectorAll('button[data-save-recipe]')) {
+      if (savedStates.has(button.dataset.saveRecipe)) button.setAttribute('aria-pressed', String(savedStates.get(button.dataset.saveRecipe)));
+    }
+    renderFeatured(data.recipes, page);
     catalogStatus.textContent = data.recipes.length ? 'Page ' + page : 'No recipes match these filters.';
     catalogPrevious.disabled = page === 1;
     catalogNext.disabled = !data.has_more;
@@ -87,6 +96,7 @@ async function loadCatalog(page = 1, usePrefetch = false) {
     catalogError.textContent = error.message;
     catalogStatus.textContent = '';
     catalogGrid.replaceChildren();
+    renderFeatured([], page);
     catalogPages.hidden = true;
   } finally {
     if (catalogRequest === request) {
@@ -95,6 +105,46 @@ async function loadCatalog(page = 1, usePrefetch = false) {
     }
   }
 }
+
+
+function renderFeatured(recipes, page) {
+  const recipe = page === 1 ? recipes.find(item => item.cover) : null;
+  catalogFeatured.replaceChildren();
+  catalogFeatured.hidden = !recipe;
+  if (!recipe) return;
+  const link = document.createElement('a');
+  link.href = url('/recipe?id=' + recipe.id);
+  const image = document.createElement('img');
+  image.src = imageUrl(recipe.cover);
+  image.alt = '';
+  image.decoding = 'async';
+  const overlay = document.createElement('span');
+  const label = document.createElement('small');
+  label.textContent = '★ Featured Recipe';
+  const title = document.createElement('strong');
+  title.textContent = recipe.title;
+  const action = document.createElement('small');
+  action.textContent = 'View Recipe →';
+  overlay.append(label, title, action);
+  link.append(image, overlay);
+  catalogFeatured.append(link);
+}
+
+catalogGrid.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-save-recipe]');
+  if (!button) return;
+  button.disabled = true;
+  catalogError.textContent = '';
+  try {
+    const result = await postJSON('/recipes/' + button.dataset.saveRecipe + '/save', {});
+    savedStates.set(button.dataset.saveRecipe, result.saved);
+    button.setAttribute('aria-pressed', String(result.saved));
+  } catch (error) {
+    catalogError.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 catalogFilters.addEventListener('submit', event => {
   event.preventDefault();

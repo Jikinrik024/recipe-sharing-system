@@ -7,6 +7,7 @@ if (in_array($view, ['catalog', 'recipe', 'create', 'saved', 'my-recipes'], true
 if (str_starts_with($view, 'admin/')) {
     $stylesheets[] = 'admin';
 }
+$stylesheets[] = 'savore-ui';
 ?>
 <!doctype html>
 <html lang="en">
@@ -24,14 +25,18 @@ if (str_starts_with($view, 'admin/')) {
 <script src="<?= url('/assets/js/app.js') ?>" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site-header"><nav class="container nav" aria-label="Main navigation">
   <a class="brand" href="<?= url('/') ?>" aria-label="Savore home">
     <img src="<?= url('/assets/images/savore-logo.webp') ?>" alt="Savore" width="547" height="231">
   </a>
+  <form class="nav-search" method="get" action="<?= url('/catalog') ?>" role="search" aria-label="Search recipes">
+    <input type="search" name="search" aria-label="Search recipes" placeholder="Search for easy dinner">
+    <button type="submit" aria-label="Submit recipe search"></button>
+  </form>
   <div class="nav-links">
-    <a href="<?= url('/') ?>">Home</a>
-    <a href="<?= url('/catalog') ?>" <?= $view === 'catalog' ? 'aria-current="page"' : '' ?>>Catalog</a>
-    <a href="<?= url('/about') ?>">About Us</a>
+    <a href="<?= url('/catalog?directory=1') ?>" <?= $view === 'catalog' ? 'aria-current="page"' : '' ?>>Catalog</a>
+    <a href="<?= url('/about') ?>" <?= $view === 'about' ? 'aria-current="page"' : '' ?>>About Us</a>
     <?php if ($user): ?>
       <?php
       $accountLinks = [
@@ -42,24 +47,25 @@ if (str_starts_with($view, 'admin/')) {
       ];
       $activeAccountPage = empty($options['editing']) ? $view : null;
       ?>
+      <a href="<?= url('/my-recipes') ?>">Profile</a>
       <details class="account-menu" id="accountMenu">
-        <summary>Your account</summary>
+        <summary aria-label="Account menu"><span aria-hidden="true">☰</span></summary>
         <ul class="account-menu-links">
           <?php foreach ($accountLinks as $page => [$path, $label]): ?>
             <li><a href="<?= url($path) ?>" <?= $page === $activeAccountPage ? 'aria-current="page"' : '' ?>><?= e($label) ?></a></li>
           <?php endforeach; ?>
+          <li><button type="button" id="logout">Log out</button></li>
         </ul>
       </details>
       <?php if ($user['role'] === 'admin'): ?>
         <a href="<?= url('/admin') ?>">Admin</a>
       <?php endif; ?>
-      <button id="logout">Log out</button>
     <?php else: ?>
-      <a href="<?= url('/login') ?>">Log in</a>
-      <a class="button" href="<?= url('/register') ?>">Sign up</a>
+      <a class="sign-in" href="<?= url('/login') ?>">Sign In</a>
+      <a class="button" href="<?= url('/register') ?>">Sign Up</a>
     <?php endif; ?>
   </div>
 </nav></header>
-  <?= $content ?>
+  <div id="main-content" tabindex="-1"><?= $content ?></div>
 </body>
 </html>

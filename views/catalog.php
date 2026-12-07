@@ -1,22 +1,38 @@
 <?php
-$catalog = timed('catalog', fn () => catalog_page($pdo, [], true));
 $filters = timed('filters', fn () => catalog_filters($pdo));
+if (($_GET['directory'] ?? '') === '1') {
+    require __DIR__ . '/catalog-directory.php';
+    return;
+}
+$search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
+$category = is_string($_GET['category'] ?? null) ? (int) $_GET['category'] : 0;
+$catalog = timed('catalog', fn () => catalog_page($pdo, ['search' => $search, 'category' => $category], true));
+$categoryName = 'Recipe Catalog';
+foreach ($filters['category'] as $option) {
+    if ((int) $option['id'] === $category) $categoryName = $option['name'];
+}
+$featured = null;
+foreach ($catalog['recipes'] as $listing) {
+    if (!empty($listing['cover'])) {
+        $featured = $listing;
+        break;
+    }
+}
 ?>
-<main class="container">
-  <section class="hero">
-    <div class="intro">
-      <h1>Recipe catalog</h1>
-      <p>Browse by dish type, then narrow by cuisine, or start with a cuisine you like.</p>
-    </div>
-  </section>
-  <form id="catalogFilters" role="search" aria-label="Filter recipes">
+<main class="catalog-view">
+  <div class="page-band">
+    <div class="container"><h1 id="catalogHeading"><?= e($categoryName) ?></h1><a href="<?= url('/catalog?directory=1') ?>">Dish Types</a></div>
+  </div>
+  <div class="container catalog-content">
+    <details class="catalog-filter-panel" <?= $search !== '' ? 'open' : '' ?>>
+      <summary>Filters</summary><form id="catalogFilters" role="search" aria-label="Filter recipes">
     <div class="filters">
-      <label>Search <input class="search" name="search" type="search" placeholder="Search recipes"></label>
+      <label>Search <input class="search" name="search" type="search" placeholder="Search recipes" value="<?= e($search) ?>"></label>
       <label>Dish type
         <select name="category">
           <option value="">All dish types</option>
           <?php foreach ($filters['category'] as $option): ?>
-            <option value="<?= (int) $option['id'] ?>"><?= e($option['name']) ?></option>
+            <option value="<?= (int) $option['id'] ?>" <?= (int) $option['id'] === $category ? 'selected' : '' ?>><?= e($option['name']) ?></option>
           <?php endforeach; ?>
         </select>
       </label>
@@ -50,7 +66,17 @@ $filters = timed('filters', fn () => catalog_filters($pdo));
         <label><input type="checkbox" name="taste[]" value="<?= e($taste) ?>"> <?= e($label) ?></label>
       <?php endforeach; ?>
     </fieldset>
-  </form>
+      </form>
+    </details>
+    <div id="catalogFeatured" class="featured-recipe" <?= $featured ? '' : 'hidden' ?>>
+      <?php if ($featured): ?>
+        <?php $cover = $featured['cover']; if (!preg_match('~^https?://~i', $cover)) $cover = url('/' . $cover); ?>
+        <a href="<?= url('/recipe?id=' . (int) $featured['id']) ?>">
+          <img src="<?= e($cover) ?>" alt="" decoding="async">
+          <span><small>★ Featured Recipe</small><strong><?= e($featured['title']) ?></strong><small>View Recipe →</small></span>
+        </a>
+      <?php endif; ?>
+    </div>
   <p id="catalogError" class="error" role="alert"></p>
   <section aria-labelledby="catalogResultsHeading">
     <h2 id="catalogResultsHeading">Recipes</h2>
@@ -65,5 +91,6 @@ $filters = timed('filters', fn () => catalog_filters($pdo));
       <button id="catalogNext" type="button" <?= $catalog['has_more'] ? '' : 'disabled' ?>>Next</button>
     </nav>
   </section>
+  </div>
 </main>
 <script src="<?= url('/assets/js/catalog.js') ?>" defer></script>
