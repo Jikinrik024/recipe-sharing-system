@@ -120,7 +120,7 @@ function login(PDO $pdo): void {
 }
 
 function me(PDO $pdo): void {
-    $user = current_user($pdo);
+    $user = current_user();
     if (!$user) json_response(false, null, 'Please log in', 401);
     $user['email_verified'] = $user['email_verified_at'] !== null;
     $user['csrfToken'] = csrf_token();

@@ -1,3 +1,7 @@
+<?php
+$catalog = timed('catalog', fn () => catalog_page($pdo, [], true));
+$filters = timed('filters', fn () => catalog_filters($pdo));
+?>
 <main class="container">
   <section class="hero">
     <div class="intro">
@@ -9,10 +13,20 @@
     <div class="filters">
       <label>Search <input class="search" name="search" type="search" placeholder="Search recipes"></label>
       <label>Dish type
-        <select name="category"><option value="">All dish types</option></select>
+        <select name="category">
+          <option value="">All dish types</option>
+          <?php foreach ($filters['category'] as $option): ?>
+            <option value="<?= (int) $option['id'] ?>"><?= e($option['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
       </label>
       <label>Cuisine
-        <select name="cuisine"><option value="">All cuisines</option></select>
+        <select name="cuisine">
+          <option value="">All cuisines</option>
+          <?php foreach ($filters['cuisine'] as $option): ?>
+            <option value="<?= (int) $option['id'] ?>"><?= e($option['name']) ?></option>
+          <?php endforeach; ?>
+        </select>
       </label>
       <label>Minimum rating
         <select name="min_rating">
@@ -40,11 +54,15 @@
   <p id="catalogError" class="error" role="alert"></p>
   <section aria-labelledby="catalogResultsHeading">
     <h2 id="catalogResultsHeading">Recipes</h2>
-    <p id="catalogStatus" role="status"></p>
-    <div id="catalogGrid" class="recipe-grid catalog-grid"></div>
-    <nav id="catalogPages" class="catalog-pages" aria-label="Recipe pages" hidden>
-      <button id="catalogPrevious" type="button">Previous</button>
-      <button id="catalogNext" type="button">Next</button>
+    <p id="catalogStatus" role="status"><?= $catalog['recipes'] ? 'Page 1' : 'No recipes match these filters.' ?></p>
+    <div id="catalogGrid" data-save-data="<?= strtolower($_SERVER['HTTP_SAVE_DATA'] ?? '') === 'on' ? 'on' : 'off' ?>" class="recipe-grid catalog-grid">
+      <?php foreach ($catalog['recipes'] as $index => $listing): ?>
+        <?php require __DIR__ . '/catalog-card.php'; ?>
+      <?php endforeach; ?>
+    </div>
+    <nav id="catalogPages" class="catalog-pages" aria-label="Recipe pages" <?= $catalog['has_more'] ? '' : 'hidden' ?>>
+      <button id="catalogPrevious" type="button" disabled>Previous</button>
+      <button id="catalogNext" type="button" <?= $catalog['has_more'] ? '' : 'disabled' ?>>Next</button>
     </nav>
   </section>
 </main>

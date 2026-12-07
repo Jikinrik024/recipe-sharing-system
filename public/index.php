@@ -20,25 +20,33 @@ if ($path === '/index.php') $path = '/';
 $method = $_SERVER['REQUEST_METHOD'];
 
 $isApi = $path === '/api' || str_starts_with($path, '/api/');
-if ($isApi) {
-    header('Content-Type: application/json; charset=utf-8');
-    header('X-Content-Type-Options: nosniff');
-}
+ini_set('display_errors', '0');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+$bufferLevel = ob_get_level();
+ob_start();
+set_exception_handler(static function (Throwable $error) use ($isApi, $bufferLevel): void {
+    error_log($error->getMessage());
+    send_server_error($isApi, $bufferLevel);
+});
+register_shutdown_function(static function () use ($isApi, $bufferLevel): void {
+    $error = error_get_last();
+    if ($error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true) && !headers_sent()) {
+        send_server_error($isApi, $bufferLevel);
+    }
+});
+if ($isApi) header('Content-Type: application/json; charset=utf-8');
 
-try {
-    $pdo = require $root . '/config/db.php';
-} catch (Throwable $e) {
-    error_log($e->getMessage());
-    if ($isApi) json_response(false, null, 'Server error', 500);
-    http_response_code(500); echo 'Server error: could not connect to the database.'; exit;
-}
+require $root . '/src/helpers/auth.php';
+require $root . '/src/helpers/database.php';
+require $root . '/src/helpers/view.php';
 
 $publicRead = $method === 'GET' && in_array($path, ['/api/recipes', '/api/meta/categories', '/api/meta/cuisines'], true);
-if (!$publicRead) {
+if (!$publicRead && (isset($_COOKIE['savore_session']) || ($method === 'POST' && $path === '/api/auth/login'))) {
     $isVercel = getenv('VERCEL') === '1';
     if ($isVercel) {
         require $root . '/src/helpers/session.php';
-        session_set_save_handler(new DatabaseSessionHandler($pdo), true);
+        session_set_save_handler(new DatabaseSessionHandler(database()), true);
     }
     session_name('savore_session');
     session_set_cookie_params([
@@ -48,35 +56,39 @@ if (!$publicRead) {
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
-    session_start();
+    if (!timed('session', static fn () => session_start())) {
+        throw new RuntimeException('Could not start session');
+    }
 }
 
-require $root . '/src/helpers/auth.php';
-require $root . '/src/helpers/database.php';
-require $root . '/src/helpers/upload.php';
-require $root . '/src/helpers/view.php';
-require $root . '/vendor/autoload.php';
-require $root . '/src/helpers/mailer.php';
-require $root . '/src/controllers/AuthController.php';
-require $root . '/src/controllers/RecipeController.php';
-require $root . '/src/controllers/AdminController.php';
-require $root . '/src/routes/api.php';
-
 if ($isApi) {
-    current_user($pdo);
-    handle_api(substr($path, 5), $method, $pdo);
+    require $root . '/src/helpers/upload.php';
+    require $root . '/vendor/autoload.php';
+    require $root . '/src/helpers/mailer.php';
+    require $root . '/src/controllers/AuthController.php';
+    require $root . '/src/controllers/RecipeController.php';
+    require $root . '/src/controllers/AdminController.php';
+    require $root . '/src/routes/api.php';
+    current_user();
+    handle_api(substr($path, 5), $method, database());
     exit;
 }
 
-if ($method !== 'GET') { http_response_code(405); echo 'Method not allowed'; exit; }
-header('X-Content-Type-Options: nosniff');
+if ($method !== 'GET') { finish_response(); http_response_code(405); echo 'Method not allowed'; exit; }
+
+if (in_array($path, ['/catalog', '/create', '/recipe/edit', '/my-recipes'], true)) {
+    require $root . '/src/controllers/RecipeController.php';
+}
+if ($path === '/admin' || str_starts_with($path, '/admin/')) {
+    require $root . '/src/controllers/AdminController.php';
+}
 
 switch ($path) {
     case '/':                 render('home', 'Home'); break;
     case '/catalog':          render('catalog', 'Recipe catalog'); break;
     case '/about':            render('about', 'About Us'); break;
     case '/login':
-        if (current_user($pdo)) redirect('/catalog');
+        if (current_user()) redirect('/catalog');
         render('login', 'Log in');
         break;
     case '/register':         render('register', 'Join'); break;

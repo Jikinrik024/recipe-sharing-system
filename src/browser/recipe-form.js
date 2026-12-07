@@ -61,6 +61,43 @@ function showRecipeImages(images) {
   }
 }
 
+async function optimizeRecipeImage(file) {
+  if (file.type !== 'image/png' && !(file.type === '' && /\.png$/i.test(file.name))) return file;
+  if (file.size < 24 || file.size > 2 * 1024 * 1024) return file;
+
+  try {
+    const png = new DataView(await file.arrayBuffer());
+    if (png.getUint32(0) !== 0x89504e47 || png.getUint32(12) !== 0x49484452) return file;
+    if (png.getUint32(16) * png.getUint32(20) > 16_000_000) return file;
+
+    for (let offset = 8; offset + 12 <= png.byteLength;) {
+      const type = png.getUint32(offset + 4);
+      if (type === 0x6163544c) return file; // acTL appears before IDAT in animated PNGs.
+      if (type === 0x49444154) break;
+      offset += png.getUint32(offset) + 12;
+    }
+
+    const image = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    try {
+      canvas.width = image.width;
+      canvas.height = image.height;
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      const webp = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
+      if (webp?.type === 'image/webp' && webp.size < file.size) {
+        return new File([webp], file.name.replace(/\.png$/i, '') + '.webp', { type: webp.type });
+      }
+    } finally {
+      image.close();
+      canvas.width = canvas.height = 0;
+    }
+  } catch {
+    // The original PNG can still be uploaded when the browser cannot encode it.
+  }
+  return file;
+}
+
+
 async function initRecipeForm() {
   try {
     const [categories, cuisines, recipe] = await Promise.all([
@@ -98,12 +135,13 @@ recipeForm.addEventListener('submit', async event => {
   recipeFormError.textContent = '';
   try {
     const formData = new FormData(recipeForm);
+    const files = formData.getAll('images').filter(file => file.name);
     formData.delete('images');
-    for (const file of recipeForm.elements.namedItem('images').files) {
-      formData.append('images[]', file);
-    }
     formData.set('ingredients', JSON.stringify(recipeRows(ingredientRows)));
     formData.set('steps', JSON.stringify(recipeRows(stepRows)));
+    for (const file of files) {
+      formData.append('images[]', await optimizeRecipeImage(file));
+    }
     const path = recipeId ? '/recipes/' + encodeURIComponent(recipeId) + '/edit' : '/recipes';
     const result = await api(path, { method: 'POST', body: formData });
     location.href = url('/recipe?id=' + result.id);

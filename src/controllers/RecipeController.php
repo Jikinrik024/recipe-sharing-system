@@ -167,17 +167,16 @@ function normalise_uploads(string $key): array {
     foreach ((array) $_FILES[$key]['name'] as $i => $name) $result[] = ['name' => $name, 'error' => $_FILES[$key]['error'][$i], 'size' => $_FILES[$key]['size'][$i], 'tmp_name' => $_FILES[$key]['tmp_name'][$i]];
     return $result;
 }
-function list_recipes(PDO $pdo): void {
+function catalog_page(PDO $pdo, array $query, bool $withPagination): array {
     $limit = 12;
-    $page = max(1, min(intdiv(PHP_INT_MAX, $limit), (int) ($_GET['page'] ?? 1)));
+    $page = max(1, min(intdiv(PHP_INT_MAX, $limit), (int) ($query['page'] ?? 1)));
     $offset = ($page - 1) * $limit;
-    $withPagination = ($_GET['with_pagination'] ?? '') === '1';
     $fetchLimit = $withPagination ? $limit + 1 : $limit;
-    $search = trim($_GET['search'] ?? '');
-    $category = (int) ($_GET['category'] ?? 0);
-    $cuisine = (int) ($_GET['cuisine'] ?? 0);
-    $minRating = min(5, max(0, (int) ($_GET['min_rating'] ?? 0)));
-    $sortByRating = ($_GET['sort'] ?? '') === 'rating';
+    $search = is_string($query['search'] ?? null) ? trim($query['search']) : '';
+    $category = (int) ($query['category'] ?? 0);
+    $cuisine = (int) ($query['cuisine'] ?? 0);
+    $minRating = min(5, max(0, (int) ($query['min_rating'] ?? 0)));
+    $sortByRating = ($query['sort'] ?? '') === 'rating';
 
     $filters = "r.status = 'active'";
     $params = [];
@@ -193,7 +192,7 @@ function list_recipes(PDO $pdo): void {
         $filters .= ' AND r.cuisine_id = :cuisine';
         $params[':cuisine'] = $cuisine;
     }
-    $requestedTastes = array_filter((array) ($_GET['taste'] ?? []), 'is_string');
+    $requestedTastes = array_filter((array) ($query['taste'] ?? []), 'is_string');
     $tastes = array_values(array_intersect(array_keys(RECIPE_TASTES), $requestedTastes));
     if ($tastes) {
         $placeholders = [];
@@ -251,23 +250,57 @@ function list_recipes(PDO $pdo): void {
     $stmt->execute($params);
     $results = $stmt->fetchAll();
     if ($withPagination) {
-        json_response(true, [
+        return [
             'recipes' => array_slice($results, 0, $limit),
             'has_more' => count($results) > $limit,
-        ]);
+        ];
     }
-    json_response(true, $results);
+    return $results;
 }
+
+function list_recipes(PDO $pdo): void {
+    $paged = ($_GET['with_pagination'] ?? '') === '1';
+    $data = timed('catalog', fn () => catalog_page($pdo, $_GET, $paged));
+    if (!$paged) json_response(true, $data);
+
+    $body = json_body(true, $data, '');
+    $tag = '"' . hash('sha256', $body) . '"';
+    header('ETag: ' . $tag);
+    finish_response();
+    if (($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $tag) {
+        http_response_code(304);
+    } else {
+        echo $body;
+    }
+    exit;
+}
+
+function catalog_filters(PDO $pdo): array {
+    $rows = $pdo->query("SELECT 'category' AS kind, id, name FROM categories
+                         UNION ALL SELECT 'cuisine' AS kind, id, name FROM cuisines
+                         ORDER BY kind, name")->fetchAll();
+    $filters = ['category' => [], 'cuisine' => []];
+    foreach ($rows as $row) $filters[$row['kind']][] = $row;
+    return $filters;
+}
+
 function get_recipe(PDO $pdo, int $id): void {
-    $stmt = $pdo->prepare("SELECT r.*,u.username,c.name category_name,cu.name cuisine_name,COALESCE(rs.average_rating,0) average_rating,COALESCE(rs.rating_count,0) rating_count FROM recipes r JOIN users u ON u.id=r.user_id LEFT JOIN categories c ON c.id=r.category_id LEFT JOIN cuisines cu ON cu.id=r.cuisine_id LEFT JOIN (SELECT recipe_id,ROUND(AVG(rating),1) average_rating,COUNT(*) rating_count FROM recipe_ratings GROUP BY recipe_id) rs ON rs.recipe_id=r.id WHERE r.id=?"); $stmt->execute([$id]); $recipe = $stmt->fetch();
+    $recipe = timed('recipe', function () use ($pdo, $id) {
+        $stmt = $pdo->prepare("SELECT r.*,u.username,c.name category_name,cu.name cuisine_name,COALESCE(rs.average_rating,0) average_rating,COALESCE(rs.rating_count,0) rating_count FROM recipes r JOIN users u ON u.id=r.user_id LEFT JOIN categories c ON c.id=r.category_id LEFT JOIN cuisines cu ON cu.id=r.cuisine_id LEFT JOIN (SELECT recipe_id,ROUND(AVG(rating),1) average_rating,COUNT(*) rating_count FROM recipe_ratings GROUP BY recipe_id) rs ON rs.recipe_id=r.id WHERE r.id=?");
+        $stmt->execute([$id]);
+        return $stmt->fetch();
+    });
     if (!$recipe || ($recipe['status'] !== 'active' && (int) ($_SESSION['user_id'] ?? 0) !== (int) ($recipe['user_id'] ?? 0) && ($_SESSION['role'] ?? '') !== 'admin')) json_response(false, null, 'Recipe not found', 404);
     foreach (['ingredients' => 'recipe_ingredients', 'steps' => 'recipe_steps', 'images' => 'recipe_images'] as $key => $table) {
         $orderBy = $key === 'steps' ? 'step_number' : ($key === 'images' ? 'sort_order' : 'id');
         $q = $pdo->prepare("SELECT * FROM {$table} WHERE recipe_id=? ORDER BY {$orderBy}");
         $q->execute([$id]); $recipe[$key] = $q->fetchAll();
     }
-    $comments = $pdo->prepare('SELECT rc.id,rc.body,rc.created_at,rc.updated_at,u.username,u.id user_id FROM recipe_comments rc JOIN users u ON u.id=rc.user_id WHERE rc.recipe_id=? ORDER BY rc.created_at DESC');
-    $comments->execute([$id]); $recipe['comments'] = $comments->fetchAll();
+    $recipe['comments'] = timed('comments', function () use ($pdo, $id) {
+        $comments = $pdo->prepare('SELECT rc.id,rc.body,rc.created_at,rc.updated_at,u.username,u.id user_id FROM recipe_comments rc JOIN users u ON u.id=rc.user_id WHERE rc.recipe_id=? ORDER BY rc.created_at DESC');
+        $comments->execute([$id]);
+        return $comments->fetchAll();
+    });
     $recipe['my_rating'] = null;
     $recipe['is_saved'] = false;
     if (!empty($_SESSION['user_id'])) {
