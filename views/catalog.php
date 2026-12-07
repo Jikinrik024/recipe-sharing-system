@@ -18,7 +18,7 @@ $featured = array_slice(array_values(array_filter($catalog['recipes'], fn (array
     <div class="container"><h1 id="catalogHeading"><?= e($categoryName) ?></h1><a href="<?= url('/catalog?directory=1') ?>">Dish Types</a></div>
   </div>
   <div class="container catalog-content">
-    <details class="catalog-filter-panel" <?= $search !== '' ? 'open' : '' ?>>
+    <details class="catalog-filter-panel" <?= $search !== '' || ($_GET['filters'] ?? '') === '1' ? 'open' : '' ?>>
       <summary>Filters</summary><form id="catalogFilters" role="search" aria-label="Filter recipes">
     <div class="filters">
       <label>Search <input class="search" name="search" type="search" placeholder="Search recipes" value="<?= e($search) ?>"></label>
