@@ -67,5 +67,9 @@ $stylesheets[] = 'savore-ui';
   </div>
 </nav></header>
   <div id="main-content" tabindex="-1"><?= $content ?></div>
+  <div id="loader-overlay" role="status" hidden>
+    <span class="loading-spinner" aria-hidden="true"></span>
+    <span>Loading&hellip;</span>
+  </div>
 </body>
 </html>

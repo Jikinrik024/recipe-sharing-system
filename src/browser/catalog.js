@@ -69,6 +69,7 @@ async function loadCatalog(page = 1, usePrefetch = false) {
   catalogGrid.setAttribute('aria-busy', 'true');
   catalogPrevious.disabled = true;
   catalogNext.disabled = true;
+  const endLoading = beginLoading();
   try {
     // Revalidate finished prefetches so moderation changes appear on the next click.
     const pending = entry && !entry.result ? await entry.promise : null;
@@ -99,6 +100,7 @@ async function loadCatalog(page = 1, usePrefetch = false) {
     renderFeatured([], page);
     catalogPages.hidden = true;
   } finally {
+    endLoading();
     if (catalogRequest === request) {
       catalogGrid.removeAttribute('aria-busy');
       catalogRequest = null;
