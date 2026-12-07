@@ -6,12 +6,17 @@ if (($_GET['directory'] ?? '') === '1') {
 }
 $search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
 $category = is_string($_GET['category'] ?? null) ? (int) $_GET['category'] : 0;
-$catalog = timed('catalog', fn () => catalog_page($pdo, ['search' => $search, 'category' => $category], true));
+$pageJumpParams = array_filter(['search' => $search, 'category' => $category], static fn ($value) => $value !== '' && $value !== 0);
+$pageJumpAction = url('/catalog');
+$catalog = timed('catalog', fn () => catalog_page($pdo, $pageJumpParams + ['page' => $_GET['page'] ?? 1], true));
+$page = $catalog['page'];
 $categoryName = 'Recipe Catalog';
 foreach ($filters['category'] as $option) {
     if ((int) $option['id'] === $category) $categoryName = $option['name'];
 }
-$featured = array_slice(array_values(array_filter($catalog['recipes'], fn (array $recipe) => !empty($recipe['cover']))), 0, 5);
+$featured = $page === 1
+    ? array_slice(array_values(array_filter($catalog['recipes'], fn (array $recipe) => !empty($recipe['cover']))), 0, 5)
+    : [];
 ?>
 <main class="catalog-view">
   <div class="page-band">
@@ -92,15 +97,16 @@ $featured = array_slice(array_values(array_filter($catalog['recipes'], fn (array
   <p id="catalogError" class="error" role="alert"></p>
   <section aria-labelledby="catalogResultsHeading">
     <h2 id="catalogResultsHeading">Recipes</h2>
-    <p id="catalogStatus" role="status"><?= $catalog['recipes'] ? 'Page 1' : 'No recipes match these filters.' ?></p>
+    <p id="catalogStatus" role="status"><?= $catalog['recipes'] ? 'Page ' . $page : 'No recipes match these filters.' ?></p>
     <div id="catalogGrid" data-save-data="<?= strtolower($_SERVER['HTTP_SAVE_DATA'] ?? '') === 'on' ? 'on' : 'off' ?>" class="recipe-grid catalog-grid">
       <?php foreach ($catalog['recipes'] as $index => $listing): ?>
         <?php require __DIR__ . '/catalog-card.php'; ?>
       <?php endforeach; ?>
     </div>
-    <nav id="catalogPages" class="catalog-pages" aria-label="Recipe pages" <?= $catalog['has_more'] ? '' : 'hidden' ?>>
-      <button id="catalogPrevious" type="button" disabled>Previous</button>
-      <button id="catalogNext" type="button" <?= $catalog['has_more'] ? '' : 'disabled' ?>>Next</button>
+    <nav id="catalogPages" class="catalog-pages" aria-label="Recipe pages" <?= $page === 1 && !$catalog['has_more'] ? 'hidden' : '' ?>>
+      <button id="catalogPrevious" class="page-previous" type="button" <?= $page === 1 ? 'disabled' : '' ?>>Previous</button>
+      <?php require __DIR__ . '/page-jump.php'; ?>
+      <button id="catalogNext" class="page-next" type="button" <?= $catalog['has_more'] ? '' : 'disabled' ?>>Next</button>
     </nav>
   </section>
   </div>

@@ -17,14 +17,18 @@ $rating = (int) $listing['rating_count']
       <?php endif; ?>
       <span class="card-caption"><strong><?= e($listing['title']) ?></strong><small><?= e($tags ? implode(' · ', $tags) : 'Community recipe') ?></small></span>
     </a>
-    <?php if ($user): ?>
-      <button class="card-save" type="button" data-save-recipe="<?= (int) $listing['id'] ?>" aria-label="Toggle saved recipe"><span aria-hidden="true">♥</span></button>
-    <?php else: ?>
-      <a class="card-save" href="<?= url('/login') ?>" aria-label="Sign in to save this recipe"><span aria-hidden="true">♥</span></a>
+    <?php if (empty($onAuthorProfile)): ?>
+      <?php if ($user): ?>
+        <button class="card-save" type="button" data-save-recipe="<?= (int) $listing['id'] ?>" aria-label="Toggle saved recipe"><span aria-hidden="true">♥</span></button>
+      <?php else: ?>
+        <a class="card-save" href="<?= url('/login') ?>" aria-label="Sign in to save this recipe"><span aria-hidden="true">♥</span></a>
+      <?php endif; ?>
     <?php endif; ?>
   </div>
   <div class="card-body">
-    <p class="meta">@<?= e($listing['username']) ?></p>
+    <?php if (empty($onAuthorProfile)): ?>
+      <p class="meta"><a class="author-link" href="<?= e(author_url($listing['username'])) ?>">@<?= e($listing['username']) ?></a></p>
+    <?php endif; ?>
     <p class="rating"><?= e($rating) ?></p>
   </div>
 </article>

@@ -3,6 +3,8 @@ const catalogGrid = document.querySelector('#catalogGrid');
 const catalogError = document.querySelector('#catalogError');
 const catalogStatus = document.querySelector('#catalogStatus');
 const catalogPages = document.querySelector('#catalogPages');
+const catalogPageForm = catalogPages.querySelector('.page-jump');
+const catalogPageInput = catalogPageForm.elements.namedItem('page');
 const catalogPrevious = document.querySelector('#catalogPrevious');
 const catalogNext = document.querySelector('#catalogNext');
 const catalogFeatured = document.querySelector('#catalogFeatured');
@@ -11,7 +13,7 @@ const savedStates = new Map();
 const catalogSearch = catalogFilters.elements.namedItem('search');
 let catalogTimer;
 let catalogRequest;
-let catalogPage = 1;
+let catalogPage = Number(catalogPageInput.value);
 let prefetchTimer;
 let prefetchedPage;
 
@@ -76,21 +78,19 @@ async function loadCatalog(page = 1, usePrefetch = false) {
     if (request.signal.aborted) return;
     const { data } = pending || await fetchCatalogPage(key, request.signal, entry?.result);
     if (request.signal.aborted) return;
-    if (!data.recipes.length && page > 1) {
-      return loadCatalog(page - 1);
-    }
-    catalogPage = page;
+    catalogPage = data.page;
+    catalogPageInput.value = String(catalogPage);
     const selectedCategory = catalogFilters.elements.namedItem('category').selectedOptions[0];
     catalogHeading.textContent = selectedCategory?.value ? selectedCategory.textContent : 'Recipe Catalog';
     catalogGrid.innerHTML = data.recipes.map((recipe, index) => card(recipe, index, true)).join('');
     for (const button of catalogGrid.querySelectorAll('button[data-save-recipe]')) {
       if (savedStates.has(button.dataset.saveRecipe)) button.setAttribute('aria-pressed', String(savedStates.get(button.dataset.saveRecipe)));
     }
-    renderFeatured(data.recipes, page);
-    catalogStatus.textContent = data.recipes.length ? 'Page ' + page : 'No recipes match these filters.';
-    catalogPrevious.disabled = page === 1;
+    renderFeatured(data.recipes, catalogPage);
+    catalogStatus.textContent = data.recipes.length ? 'Page ' + catalogPage : 'No recipes match these filters.';
+    catalogPrevious.disabled = catalogPage === 1;
     catalogNext.disabled = !data.has_more;
-    catalogPages.hidden = page === 1 && !data.has_more;
+    catalogPages.hidden = catalogPage === 1 && !data.has_more;
     scheduleNextPage();
   } catch (error) {
     if (request.signal.aborted) return;
@@ -391,6 +391,10 @@ catalogSearch.addEventListener('input', () => {
 });
 catalogFilters.addEventListener('change', event => {
   if (event.target !== catalogSearch) loadCatalog();
+});
+catalogPageForm.addEventListener('submit', event => {
+  event.preventDefault();
+  loadCatalog(catalogPageInput.value, true);
 });
 catalogPrevious.addEventListener('click', () => loadCatalog(catalogPage - 1));
 catalogNext.addEventListener('click', () => loadCatalog(catalogPage + 1, true));

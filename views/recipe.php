@@ -18,6 +18,7 @@ if ($recipe) {
     if ($materials) $sections['materials'] = ['Materials', 'ul', $materials, ''];
     $sections['instructions'] = ['Instructions', 'ol', array_column($recipe['steps'], 'instruction'), 'No instructions listed for this recipe.'];
     $detailData = array_intersect_key($recipe, array_flip(['id', 'user_id', 'status', 'my_rating', 'average_rating', 'rating_count', 'is_saved', 'comments']));
+    $detailData['max_reply_depth'] = MAX_COMMENT_REPLY_DEPTH;
 } else {
     http_response_code(404);
     $title = 'Recipe not found';
@@ -49,7 +50,7 @@ if ($recipe) {
                 <?php endforeach ?>
               </div>
             <?php endif ?>
-            <p class="recipe-author">By @<?= e($recipe['username']) ?></p>
+            <p class="recipe-author">By <a class="author-link" href="<?= e(author_url($recipe['username'])) ?>">@<?= e($recipe['username']) ?></a></p>
           </div>
           <div>
             <div class="recipe-heading">

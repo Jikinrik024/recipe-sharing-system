@@ -3,6 +3,8 @@ const RECIPE_TASTES = ['sweet' => 'Sweet', 'savory' => 'Savory', 'sour' => 'Sour
 
 const EDITABLE_RECIPE_STATUSES = ['active', 'pending_approval', 'hidden', 'rejected'];
 
+const MAX_COMMENT_REPLY_DEPTH = 5;
+
 function owned_recipe_status(PDO $pdo, int $id, int $userId, bool $lock = false): string|false {
     $sql = 'SELECT status FROM recipes WHERE id = ? AND user_id = ?';
     if ($lock) $sql .= ' FOR UPDATE';
@@ -191,9 +193,18 @@ function normalise_uploads(string $key): array {
     foreach ((array) $_FILES[$key]['name'] as $i => $name) $result[] = ['name' => $name, 'error' => $_FILES[$key]['error'][$i], 'size' => $_FILES[$key]['size'][$i], 'tmp_name' => $_FILES[$key]['tmp_name'][$i]];
     return $result;
 }
-function catalog_page(PDO $pdo, array $query, bool $withPagination): array {
+function public_recipe_author(PDO $pdo, string $username): ?array {
+    $query = $pdo->prepare('SELECT id, username FROM users WHERE username=?');
+    $query->execute([$username]);
+    return $query->fetch() ?: null;
+}
+
+function catalog_page(PDO $pdo, array $query, bool $withPagination, ?int $authorId = null): array {
     $limit = 12;
-    $page = max(1, min(intdiv(PHP_INT_MAX, $limit), (int) ($query['page'] ?? 1)));
+    $requestedPage = $query['page'] ?? '1';
+    $maxOffsetPage = intdiv(PHP_INT_MAX, $limit);
+    $number = is_numeric($requestedPage) ? (float) $requestedPage : 1;
+    $page = $number >= $maxOffsetPage ? $maxOffsetPage : (int) max(1, $number);
     $offset = ($page - 1) * $limit;
     $fetchLimit = $withPagination ? $limit + 1 : $limit;
     $search = is_string($query['search'] ?? null) ? trim($query['search']) : '';
@@ -204,6 +215,10 @@ function catalog_page(PDO $pdo, array $query, bool $withPagination): array {
 
     $filters = "r.status = 'active'";
     $params = [];
+    if ($authorId !== null) {
+        $filters .= ' AND r.user_id = :author_id';
+        $params[':author_id'] = $authorId;
+    }
     if ($search !== '') {
         $filters .= ' AND (r.title LIKE :title OR r.description LIKE :description)';
         $params[':title'] = $params[':description'] = '%' . $search . '%';
@@ -274,7 +289,20 @@ function catalog_page(PDO $pdo, array $query, bool $withPagination): array {
     $stmt->execute($params);
     $results = $stmt->fetchAll();
     if ($withPagination) {
+        if (!$results && $page > 1) {
+            // Count only when an entered page is out of range. Regular browsing keeps the existing query.
+            $countJoin = $minRating ? $ratingsJoin : '';
+            $count = $pdo->prepare("SELECT COUNT(*) FROM recipes r {$countJoin} WHERE {$filters}");
+            $count->execute($params);
+            $total = (int) $count->fetchColumn();
+            $lastPage = $total ? intdiv($total - 1, $limit) + 1 : 1;
+            if ($lastPage < $page) {
+                $query['page'] = $lastPage;
+                return catalog_page($pdo, $query, true, $authorId);
+            }
+        }
         return [
+            'page' => $page,
             'recipes' => array_slice($results, 0, $limit),
             'has_more' => count($results) > $limit,
         ];
@@ -320,11 +348,7 @@ function load_recipe(PDO $pdo, int $id): ?array {
         $q = $pdo->prepare("SELECT * FROM {$table} WHERE recipe_id=? ORDER BY {$orderBy}");
         $q->execute([$id]); $recipe[$key] = $q->fetchAll();
     }
-    $recipe['comments'] = timed('comments', function () use ($pdo, $id) {
-        $comments = $pdo->prepare('SELECT rc.id,rc.body,rc.created_at,rc.updated_at,u.username,u.id user_id FROM recipe_comments rc JOIN users u ON u.id=rc.user_id WHERE rc.recipe_id=? ORDER BY rc.created_at DESC');
-        $comments->execute([$id]);
-        return $comments->fetchAll();
-    });
+    $recipe['comments'] = timed('comments', fn () => recipe_comments($pdo, $id));
     $recipe['my_rating'] = null;
     $recipe['is_saved'] = false;
     if (!empty($_SESSION['user_id'])) {
@@ -363,17 +387,85 @@ function rate_recipe(PDO $pdo, int $id): void {
     $summary = $pdo->prepare('SELECT ROUND(AVG(rating),1) average_rating,COUNT(*) rating_count FROM recipe_ratings WHERE recipe_id=?'); $summary->execute([$id]);
     json_response(true, $summary->fetch(), 'Rating saved');
 }
-function add_comment(PDO $pdo, int $id): void {
-    $userId = require_login(); require_csrf(); assert_active_recipe($pdo, $id); $body = trim(input()['body'] ?? '');
-    if ($body === '' || mb_strlen($body) > 1000) json_response(false, null, 'Comment must be between 1 and 1000 characters', 422);
-    $commentId = insert_and_get_id(
-        $pdo,
-        'INSERT INTO recipe_comments (recipe_id,user_id,body) VALUES (?,?,?)',
-        [$id, $userId, $body]
-    );
-    $comment = $pdo->prepare('SELECT rc.id,rc.body,rc.created_at,rc.updated_at,u.username,u.id user_id FROM recipe_comments rc JOIN users u ON u.id=rc.user_id WHERE rc.id=?'); $comment->execute([$commentId]);
-    json_response(true, $comment->fetch(), 'Comment added', 201);
+function recipe_comments(PDO $pdo, int $recipeId, ?int $commentId = null): array {
+    $sql = 'SELECT rc.id, rc.parent_id, rc.body, rc.created_at, rc.updated_at, rc.deleted_at, u.username, u.id user_id
+            FROM recipe_comments rc JOIN users u ON u.id=rc.user_id WHERE rc.recipe_id=?';
+    $params = [$recipeId];
+    if ($commentId !== null) {
+        $sql .= ' AND rc.id=?';
+        $params[] = $commentId;
+    }
+    $stmt = $pdo->prepare($sql . ' ORDER BY rc.created_at DESC, rc.id DESC');
+    $stmt->execute($params);
+    return $stmt->fetchAll();
 }
+
+function add_comment(PDO $pdo, int $id): void {
+    $userId = require_login();
+    require_csrf();
+    assert_active_recipe($pdo, $id);
+    $data = input();
+    $body = is_string($data['body'] ?? null) ? trim($data['body']) : '';
+    if ($body === '' || mb_strlen($body) > 1000) json_response(false, null, 'Comment must be between 1 and 1000 characters', 422);
+
+    $parentId = filter_var($data['parent_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (isset($data['parent_id']) && !$parentId) json_response(false, null, 'Invalid parent comment', 422);
+
+    if ($parentId) $pdo->beginTransaction();
+    try {
+        if ($parentId) {
+            $parent = $pdo->prepare('SELECT id FROM recipe_comments WHERE id=? AND recipe_id=? AND deleted_at IS NULL FOR UPDATE');
+            $parent->execute([$parentId, $id]);
+            if (!$parent->fetchColumn()) {
+                $pdo->rollBack();
+                json_response(false, null, 'Comment not found', 404);
+            }
+
+            // A root has depth 0. Inspect only enough ancestors to decide if another level fits.
+            $depth = $pdo->prepare('WITH RECURSIVE ancestors (id, parent_id, depth) AS (
+                SELECT id, parent_id, 0 FROM recipe_comments WHERE id=?
+                UNION ALL
+                SELECT rc.id, rc.parent_id, ancestors.depth + 1
+                FROM ancestors JOIN recipe_comments rc ON rc.id=ancestors.parent_id
+                WHERE ancestors.depth < ?
+            ) SELECT MAX(depth) FROM ancestors');
+            $depth->execute([$parentId, MAX_COMMENT_REPLY_DEPTH]);
+            if ((int) $depth->fetchColumn() >= MAX_COMMENT_REPLY_DEPTH) {
+                $pdo->rollBack();
+                json_response(false, null, 'Replies can be nested up to ' . MAX_COMMENT_REPLY_DEPTH . ' levels.', 422);
+            }
+        }
+        $commentId = insert_and_get_id(
+            $pdo,
+            'INSERT INTO recipe_comments (recipe_id,user_id,body,parent_id) VALUES (?,?,?,?)',
+            [$id, $userId, $body, $parentId ?: null]
+        );
+        $comment = recipe_comments($pdo, $id, $commentId)[0];
+        if ($parentId) $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+    json_response(true, $comment, 'Comment added', 201);
+}
+
+function delete_comment(PDO $pdo, int $recipeId, int $commentId): void {
+    $userId = require_login();
+    require_csrf();
+    assert_active_recipe($pdo, $recipeId);
+    $sql = "UPDATE recipe_comments SET body='', deleted_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP
+            WHERE id=? AND recipe_id=? AND deleted_at IS NULL";
+    $params = [$commentId, $recipeId];
+    if (($_SESSION['role'] ?? '') !== 'admin') {
+        $sql .= ' AND user_id=?';
+        $params[] = $userId;
+    }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    if (!$stmt->rowCount()) json_response(false, null, 'Comment not found', 404);
+    json_response(true, null, 'Comment deleted');
+}
+
 function delete_recipe(PDO $pdo, int $id): void {
     $userId = require_login();
     require_csrf();

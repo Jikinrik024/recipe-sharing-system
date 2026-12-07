@@ -76,7 +76,7 @@ if ($isApi) {
 
 if ($method !== 'GET') { finish_response(); http_response_code(405); echo 'Method not allowed'; exit; }
 
-if (in_array($path, ['/catalog', '/recipe', '/create', '/recipe/edit', '/my-recipes'], true)) {
+if (in_array($path, ['/catalog', '/profile', '/recipe', '/create', '/recipe/edit', '/my-recipes'], true)) {
     require $root . '/src/controllers/RecipeController.php';
 }
 if ($path === '/admin' || str_starts_with($path, '/admin/')) {
@@ -100,6 +100,7 @@ switch ($path) {
     case '/create':           render('create', 'Create recipe', ['auth' => true]); break;
     case '/my-recipes':       render('my-recipes', 'My Recipes', ['auth' => true]); break;
     case '/recipe/edit':      render('create', 'Edit recipe', ['auth' => true, 'editing' => true]); break;
+    case '/profile':          render('public-profile', 'Profile'); break;
     case '/saved':            render('saved', 'Saved recipes', ['auth' => true]); break;
     case '/recipe':           render('recipe', 'Recipe'); break;
     case '/admin':

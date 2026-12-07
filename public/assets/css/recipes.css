@@ -53,9 +53,58 @@
 }
 
 .catalog-pages:not([hidden]) {
-  display: flex;
-  gap: 10px;
-  margin: 0 0 48px;
+  display: grid;
+  grid-template-areas: "previous page next";
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem;
+  width: min(100%, 25rem);
+  margin: 0 auto 3rem;
+}
+
+.catalog-pages.profile-recipe-pages {
+  margin-block: 1.5rem 3rem;
+}
+
+.page-previous {
+  grid-area: previous;
+  justify-self: end;
+}
+
+.page-next {
+  grid-area: next;
+  justify-self: start;
+}
+
+.page-jump {
+  grid-area: page;
+  justify-self: center;
+}
+
+.page-jump,
+.page-jump label {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.page-jump input {
+  width: 3rem;
+  min-width: 0;
+  padding: .4rem;
+  text-align: center;
+}
+
+.catalog-pages > :is(a, button),
+.page-jump button {
+  padding-inline: clamp(.5rem, 2vw, .9rem);
+}
+
+@media (max-width: 23rem) {
+  .catalog-pages:not([hidden]) {
+    grid-template-areas: "page page" "previous next";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* Recipe cards shared by the catalog and saved recipes. */
@@ -188,10 +237,63 @@
   margin: 6px 0;
 }
 
+.comment-body {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.comment-replies:not(:empty) {
+  margin-inline-start: clamp(.65rem, 3vw, 1.75rem);
+  padding-inline-start: .75rem;
+  border-inline-start: 2px solid var(--line);
+}
+
+.comment-replies .comment-replies:not(:empty) {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.comment-deleted {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.comment-actions button[type="button"] {
+  padding: .35rem .6rem;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+}
+
+.comment-actions button[type="button"]:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.comment-actions button.comment-delete {
+  color: var(--danger);
+}
+
+.comment-actions button[hidden],
+.comment-form .error:empty {
+  display: none;
+}
 .comment-form {
   display: grid;
   gap: 10px;
   margin-top: 18px;
+}
+
+.author-link {
+  text-decoration: underline;
+  text-underline-offset: .16em;
+  overflow-wrap: anywhere;
 }
 
 /* Recipe management and removal requests. */

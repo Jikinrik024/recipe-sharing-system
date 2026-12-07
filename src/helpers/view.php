@@ -1,6 +1,7 @@
 <?php
 function base_url(): string { return $GLOBALS['SAVORE_BASE'] ?? ''; }
 function url(string $path = '/'): string { return base_url() . $path; }
+function author_url(string $username): string { return url('/profile?username=' . rawurlencode($username)); }
 function e($value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function redirect(string $path): void { finish_response(); header('Location: ' . url($path)); exit; }
 function sign_in_path(string $role): string { return $role === 'admin' ? '/admin' : '/catalog'; }
@@ -27,7 +28,7 @@ function render(string $view, string $title, array $options = []): void {
     if (($options['auth'] ?? false) || ($options['admin'] ?? false)) {
         if (!$user) redirect('/login');
     }
-    $pdo = $user || $view === 'catalog' ? database() : null;
+    $pdo = $user || in_array($view, ['catalog', 'public-profile'], true) ? database() : null;
     ob_start();
     if (($options['admin'] ?? false) && ($user['role'] ?? '') !== 'admin') {
         http_response_code(403);
