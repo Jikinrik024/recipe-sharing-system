@@ -1,8 +1,8 @@
 <?php
 $adminSection = 'deletions';
 $statuses = ['pending' => 'Awaiting owner response', 'appealed' => 'Appealed', 'accepted' => 'Accepted by owner', 'finalized' => 'Removal upheld', 'rejected' => 'Removal dismissed'];
-$statusOptions = ['open' => 'Open requests', 'all' => 'All requests'] + $statuses;
-$query = ['status' => admin_filter('status', array_keys($statusOptions), 'open')];
+$statusOptions = ['all' => 'All requests', 'open' => 'Open requests'] + $statuses;
+$query = ['status' => admin_filter('status', array_keys($statusOptions), 'all')];
 $results = admin_removals_page($pdo, $query['status']);
 ?>
 <main id="adminWorkspace" class="container">

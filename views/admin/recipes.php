@@ -4,7 +4,7 @@ $statuses = admin_recipe_statuses();
 $statusOptions = ['all' => 'All statuses'] + $statuses;
 $query = [
     'q' => admin_search(),
-    'status' => admin_filter('status', array_keys($statusOptions), 'pending_approval'),
+    'status' => admin_filter('status', array_keys($statusOptions), 'all'),
 ];
 $results = admin_recipes_page($pdo, $query['q'], $query['status']);
 $removalReasons = removal_reason_options();
