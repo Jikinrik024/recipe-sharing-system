@@ -26,7 +26,7 @@ if (str_starts_with($view, 'admin/')) {
 <body>
 <header class="site-header"><nav class="container nav" aria-label="Main navigation">
   <a class="brand" href="<?= url('/') ?>" aria-label="Savore home">
-    <img src="<?= url('/assets/images/savore-logo.png') ?>" alt="Savore" width="547" height="231">
+    <img src="<?= url('/assets/images/savore-logo.webp') ?>" alt="Savore" width="547" height="231">
   </a>
   <div class="nav-links">
     <a href="<?= url('/') ?>">Home</a>
