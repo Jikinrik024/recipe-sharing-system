@@ -97,7 +97,7 @@ $featured = $page === 1
   <p id="catalogError" class="error" role="alert"></p>
   <section aria-labelledby="catalogResultsHeading">
     <h2 id="catalogResultsHeading">Recipes</h2>
-    <p id="catalogStatus" role="status"><?= $catalog['recipes'] ? 'Page ' . $page : 'No recipes match these filters.' ?></p>
+    <p id="catalogStatus" role="status"<?= $catalog['recipes'] ? ' class="catalog-page-announcement"' : '' ?>><?= $catalog['recipes'] ? 'Page ' . $page : 'No recipes match these filters.' ?></p>
     <div id="catalogGrid" data-save-data="<?= strtolower($_SERVER['HTTP_SAVE_DATA'] ?? '') === 'on' ? 'on' : 'off' ?>" class="recipe-grid catalog-grid">
       <?php foreach ($catalog['recipes'] as $index => $listing): ?>
         <?php require __DIR__ . '/catalog-card.php'; ?>

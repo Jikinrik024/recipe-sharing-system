@@ -532,8 +532,10 @@ body {
   background: var(--brand-soft);
 }
 
-.carousel-announcement {
+.carousel-announcement,
+.catalog-page-announcement {
   position: absolute;
+  margin: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;

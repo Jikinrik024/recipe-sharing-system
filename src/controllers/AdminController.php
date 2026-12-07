@@ -84,6 +84,40 @@ function manage_admin_user(PDO $pdo, int $userId): void {
     ]);
 }
 
+const RECIPE_REVIEW_HOURS = 24;
+const RECIPE_REVIEW_REMINDER_HOURS = 6;
+
+function recipe_review_seconds_sql(PDO $pdo): string {
+    // Pending recipes' updated_at records the latest submission or revision.
+    $age = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql'
+        ? 'EXTRACT(EPOCH FROM (LOCALTIMESTAMP - r.updated_at))'
+        : 'TIMESTAMPDIFF(SECOND, r.updated_at, CURRENT_TIMESTAMP)';
+    return (RECIPE_REVIEW_HOURS * 3600) . " - {$age}";
+}
+
+function admin_recipe_review_reminders(PDO $pdo): array {
+    $remaining = recipe_review_seconds_sql($pdo);
+    $dueSoon = RECIPE_REVIEW_REMINDER_HOURS * 3600;
+    return $pdo->query("SELECT
+        COUNT(CASE WHEN seconds_remaining <= 0 THEN 1 END) AS overdue,
+        COUNT(CASE WHEN seconds_remaining > 0 AND seconds_remaining <= {$dueSoon} THEN 1 END) AS due_soon
+        FROM (
+            SELECT {$remaining} AS seconds_remaining
+            FROM recipes r WHERE r.status='pending_approval'
+        ) pending_reviews")->fetch();
+}
+
+function recipe_review_duration(int $seconds): string {
+    if ($seconds < 60) return 'less than a minute';
+    $minutes = intdiv($seconds, 60);
+    $hours = intdiv($minutes, 60);
+    $remainingMinutes = $minutes % 60;
+    $parts = [];
+    if ($hours) $parts[] = $hours . ' hr';
+    if ($remainingMinutes) $parts[] = $remainingMinutes . ' min';
+    return implode(' ', $parts);
+}
+
 function admin_recipe_statuses(): array {
     return [
         'pending_approval' => 'Awaiting approval',
@@ -96,8 +130,10 @@ function admin_recipe_statuses(): array {
 }
 
 function admin_recipes_page(PDO $pdo, string $search, string $status): array {
-    $sql = 'SELECT r.id, r.title, r.description, r.status, r.revision, r.rejection_reason, u.username
-            FROM recipes r JOIN users u ON u.id=r.user_id WHERE 1=1';
+    $remaining = recipe_review_seconds_sql($pdo);
+    $sql = "SELECT r.id, r.title, r.description, r.status, r.revision, r.rejection_reason, u.username,
+                CASE WHEN r.status='pending_approval' THEN {$remaining} END AS review_seconds_remaining
+            FROM recipes r JOIN users u ON u.id=r.user_id WHERE 1=1";
     $params = [];
     if ($status !== 'all') {
         $sql .= ' AND r.status=?';
