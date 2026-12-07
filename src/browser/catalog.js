@@ -67,6 +67,7 @@ async function loadCatalog(page = 1, usePrefetch = false) {
   if (entry) request.signal.addEventListener('abort', () => entry.controller.abort(), { once: true });
 
   catalogError.textContent = '';
+  catalogStatus.classList.add('catalog-page-announcement');
   catalogStatus.textContent = 'Loading recipes…';
   catalogGrid.setAttribute('aria-busy', 'true');
   catalogPrevious.disabled = true;
@@ -87,7 +88,9 @@ async function loadCatalog(page = 1, usePrefetch = false) {
       if (savedStates.has(button.dataset.saveRecipe)) button.setAttribute('aria-pressed', String(savedStates.get(button.dataset.saveRecipe)));
     }
     renderFeatured(data.recipes, catalogPage);
-    catalogStatus.textContent = data.recipes.length ? 'Page ' + catalogPage : 'No recipes match these filters.';
+    const hasRecipes = data.recipes.length > 0;
+    catalogStatus.classList.toggle('catalog-page-announcement', hasRecipes);
+    catalogStatus.textContent = hasRecipes ? 'Page ' + catalogPage : 'No recipes match these filters.';
     catalogPrevious.disabled = catalogPage === 1;
     catalogNext.disabled = !data.has_more;
     catalogPages.hidden = catalogPage === 1 && !data.has_more;
