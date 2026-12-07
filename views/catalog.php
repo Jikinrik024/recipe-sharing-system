@@ -11,13 +11,7 @@ $categoryName = 'Recipe Catalog';
 foreach ($filters['category'] as $option) {
     if ((int) $option['id'] === $category) $categoryName = $option['name'];
 }
-$featured = null;
-foreach ($catalog['recipes'] as $listing) {
-    if (!empty($listing['cover'])) {
-        $featured = $listing;
-        break;
-    }
-}
+$featured = array_slice(array_values(array_filter($catalog['recipes'], fn (array $recipe) => !empty($recipe['cover']))), 0, 5);
 ?>
 <main class="catalog-view">
   <div class="page-band">
@@ -68,15 +62,33 @@ foreach ($catalog['recipes'] as $listing) {
     </fieldset>
       </form>
     </details>
-    <div id="catalogFeatured" class="featured-recipe" <?= $featured ? '' : 'hidden' ?>>
-      <?php if ($featured): ?>
-        <?php $cover = $featured['cover']; if (!preg_match('~^https?://~i', $cover)) $cover = url('/' . $cover); ?>
-        <a href="<?= url('/recipe?id=' . (int) $featured['id']) ?>">
-          <img src="<?= e($cover) ?>" alt="" decoding="async">
-          <span><small>★ Featured Recipe</small><strong><?= e($featured['title']) ?></strong><small>View Recipe →</small></span>
-        </a>
-      <?php endif; ?>
-    </div>
+    <section id="catalogFeatured" class="featured-recipe" aria-label="Featured recipes" aria-roledescription="carousel"
+      <?= $featured ? '' : 'hidden' ?> <?= count($featured) > 1 ? 'data-carousel-multiple' : '' ?>>
+      <button class="carousel-button carousel-previous" type="button" aria-label="Previous featured recipe" data-carousel-step="-1" disabled>
+        <span aria-hidden="true">‹</span>
+      </button>
+      <div class="carousel-viewport">
+        <div class="carousel-track" aria-live="off">
+          <?php foreach ($featured as $index => $recipe): ?>
+            <?php $cover = $recipe['cover']; if (!preg_match('~^https?://~i', $cover)) $cover = url('/' . $cover); ?>
+            <div class="carousel-slide" role="group" aria-roledescription="slide" aria-label="<?= $index + 1 ?> of <?= count($featured) ?>"
+              <?= $index === 0 ? '' : 'aria-hidden="true" inert' ?>>
+              <a href="<?= url('/recipe?id=' . (int) $recipe['id']) ?>">
+                <img <?= $index === 0 ? 'src' : 'loading="lazy" data-src' ?>="<?= e($cover) ?>" alt="" decoding="async">
+                <span><small>★ Featured Recipe</small><strong><?= e($recipe['title']) ?></strong><small>View Recipe →</small></span>
+              </a>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <button class="carousel-button carousel-next" type="button" aria-label="Next featured recipe" data-carousel-step="1" disabled>
+        <span aria-hidden="true">›</span>
+      </button>
+      <button class="carousel-button carousel-playback" type="button" aria-label="Pause featured recipes" data-carousel-playback disabled>
+        <span aria-hidden="true">Ⅱ</span>
+      </button>
+      <span class="carousel-announcement" role="status"></span>
+    </section>
   <p id="catalogError" class="error" role="alert"></p>
   <section aria-labelledby="catalogResultsHeading">
     <h2 id="catalogResultsHeading">Recipes</h2>
