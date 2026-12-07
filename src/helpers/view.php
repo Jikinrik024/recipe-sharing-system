@@ -5,11 +5,19 @@ function e($value): string { return htmlspecialchars((string) $value, ENT_QUOTES
 function redirect(string $path): void { header('Location: ' . url($path)); exit; }
 function current_user(PDO $pdo): ?array {
     if (empty($_SESSION['user_id'])) return null;
-    $stmt = $pdo->prepare('SELECT id, username, role, email, email_verified_at FROM users WHERE id = ?');
+    static $user;
+    if ($user !== null) return $user;
+    $stmt = $pdo->prepare('SELECT id, username, role, email, email_verified_at, suspended_at, session_version FROM users WHERE id = ?');
     $stmt->execute([$_SESSION['user_id']]);
-    $user = $stmt->fetch();
-    if (!$user) return null;
-    $user['id'] = (int) $user['id'];
+    $account = $stmt->fetch();
+    if (!$account || $account['suspended_at'] !== null || (int) $account['session_version'] !== (int) ($_SESSION['session_version'] ?? 0)) {
+        $_SESSION = [];
+        return null;
+    }
+    $account['id'] = (int) $account['id'];
+    $_SESSION['role'] = $account['role'];
+    unset($account['suspended_at'], $account['session_version']);
+    $user = $account;
     return $user;
 }
 /** Render views/<name>.php inside views/layout.php. Options: auth (login required), admin (admin required). */

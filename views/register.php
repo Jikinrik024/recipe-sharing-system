@@ -13,6 +13,7 @@
   </form>
 </main>
 <script>
+const registrationStatus = document.querySelector('#status');
 form.addEventListener('submit', async event => {
   event.preventDefault();
   try {
@@ -22,7 +23,7 @@ form.addEventListener('submit', async event => {
       password: password.value,
       password_confirmation: confirmPassword.value,
     });
-    status.textContent = result.verification_sent
+    registrationStatus.textContent = result.verification_sent
       ? 'Account created. Check your email to verify your address. You may sign in while you wait.'
       : 'Account created, but the verification message could not be sent. Sign in and retry from Account.';
     error.textContent = '';

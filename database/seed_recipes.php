@@ -14,6 +14,7 @@ if ($adminId === false) {
 $recipes = [
     [
         'title' => 'Chicken Teriyaki',
+        'taste' => 'sweet',
         'description' => 'Pan-seared chicken glazed with a savory-sweet soy, mirin, and ginger sauce.',
         'category' => 'Dinner',
         'cuisine' => 'Japanese',
@@ -40,6 +41,7 @@ $recipes = [
     ],
     [
         'title' => 'Tofu and Wakame Miso Soup',
+        'taste' => 'savory',
         'description' => 'A light Japanese soup with tofu, seaweed, mushrooms, and a mellow miso broth.',
         'category' => 'Lunch',
         'cuisine' => 'Japanese',
@@ -64,6 +66,7 @@ $recipes = [
     ],
     [
         'title' => 'Chicken Katsu Curry',
+        'taste' => 'savory',
         'description' => 'Crisp panko chicken served with a mild Japanese-style vegetable curry and rice.',
         'category' => 'Dinner',
         'cuisine' => 'Japanese',
@@ -92,6 +95,7 @@ $recipes = [
     ],
     [
         'title' => 'Beef and Vegetable Bibimbap',
+        'taste' => 'spicy',
         'description' => 'A Korean rice bowl layered with seasoned vegetables, beef, egg, and gochujang.',
         'category' => 'Dinner',
         'cuisine' => 'Korean',
@@ -123,6 +127,7 @@ $recipes = [
     ],
     [
         'title' => 'Kimchi Fried Rice',
+        'taste' => 'spicy',
         'description' => 'A quick Korean skillet meal of rice tossed with tangy kimchi and topped with a fried egg.',
         'category' => 'Lunch',
         'cuisine' => 'Korean',
@@ -151,6 +156,7 @@ $recipes = [
     ],
     [
         'title' => 'Shrimp Pad Thai',
+        'taste' => 'sour',
         'description' => 'Stir-fried rice noodles with shrimp, tofu, tamarind, crunchy sprouts, and peanuts.',
         'category' => 'Dinner',
         'cuisine' => 'Thai',
@@ -182,6 +188,7 @@ $recipes = [
     ],
     [
         'title' => 'Thai Green Curry Chicken',
+        'taste' => 'spicy',
         'description' => 'Chicken and eggplant simmered in coconut milk with fragrant green curry paste and basil.',
         'category' => 'Dinner',
         'cuisine' => 'Thai',
@@ -209,6 +216,7 @@ $recipes = [
     ],
     [
         'title' => 'Chicken Tikka Masala',
+        'taste' => 'savory',
         'description' => 'Spiced chicken simmered in a tomato and cream sauce, served with basmati rice.',
         'category' => 'Dinner',
         'cuisine' => 'Indian',
@@ -239,6 +247,7 @@ $recipes = [
     ],
     [
         'title' => 'Vietnamese Beef Pho',
+        'taste' => 'savory',
         'description' => 'Rice noodles and thin beef in a fragrant broth with ginger, star anise, lime, and herbs.',
         'category' => 'Dinner',
         'cuisine' => 'Vietnamese',
@@ -268,6 +277,7 @@ $recipes = [
     ],
     [
         'title' => 'Indonesian Nasi Goreng',
+        'taste' => 'savory',
         'description' => 'Smoky Indonesian-style fried rice seasoned with sweet soy, chili, and aromatics.',
         'category' => 'Dinner',
         'cuisine' => 'Indonesian',
@@ -303,10 +313,7 @@ try {
     $insertCuisine = $pdo->prepare('INSERT INTO cuisines (name) VALUES (?)');
     $findCategory = $pdo->prepare('SELECT id FROM categories WHERE name = ?');
     $findRecipe = $pdo->prepare('SELECT id FROM recipes WHERE user_id = ? AND title = ?');
-    $insertRecipe = $pdo->prepare(
-        "INSERT INTO recipes (user_id, title, description, category_id, cuisine_id, prep_time, cook_time, servings, difficulty, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')"
-    );
+    $backfillTaste = $pdo->prepare('UPDATE recipes SET taste = ? WHERE id = ? AND taste IS NULL');
     $insertIngredient = $pdo->prepare(
         'INSERT INTO recipe_ingredients (recipe_id, name, quantity, unit) VALUES (?, ?, ?, ?)'
     );
@@ -317,7 +324,11 @@ try {
     $added = 0;
     foreach ($recipes as $recipe) {
         $findRecipe->execute([$adminId, $recipe['title']]);
-        if ($findRecipe->fetchColumn()) continue;
+        $existingId = $findRecipe->fetchColumn();
+        if ($existingId) {
+            $backfillTaste->execute([$recipe['taste'], $existingId]);
+            continue;
+        }
 
         $findCuisine->execute([$recipe['cuisine']]);
         $cuisineId = $findCuisine->fetchColumn();
@@ -334,8 +345,8 @@ try {
 
         $recipeId = insert_and_get_id(
             $pdo,
-            "INSERT INTO recipes (user_id, title, description, category_id, cuisine_id, prep_time, cook_time, servings, difficulty, status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
+            "INSERT INTO recipes (user_id, title, description, category_id, cuisine_id, prep_time, cook_time, servings, difficulty, taste, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
             [
                 $adminId,
                 $recipe['title'],
@@ -346,6 +357,7 @@ try {
                 $recipe['cook_time'],
                 $recipe['servings'],
                 $recipe['difficulty'],
+                $recipe['taste'],
             ]
         );
 

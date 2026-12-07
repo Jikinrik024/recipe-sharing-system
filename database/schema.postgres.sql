@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS users (
   email_verified_at TIMESTAMP NULL,
   password_hash VARCHAR(255) NOT NULL,
   role VARCHAR(10) NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+  suspended_at TIMESTAMP NULL,
+  session_version INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -46,7 +48,10 @@ CREATE TABLE IF NOT EXISTS recipes (
   cook_time INTEGER NOT NULL DEFAULT 0,
   servings INTEGER NOT NULL DEFAULT 1,
   difficulty VARCHAR(10) NOT NULL DEFAULT 'easy' CHECK (difficulty IN ('easy', 'medium', 'hard')),
-  status VARCHAR(20) NOT NULL DEFAULT 'pending_approval' CHECK (status IN ('active', 'pending_approval', 'pending_deletion', 'removed')),
+  taste VARCHAR(10) CHECK (taste IN ('sweet', 'savory', 'sour', 'spicy')),
+  status VARCHAR(20) NOT NULL DEFAULT 'pending_approval' CHECK (status IN ('active', 'pending_approval', 'pending_deletion', 'removed', 'hidden', 'rejected')),
+  revision INTEGER NOT NULL DEFAULT 1,
+  rejection_reason VARCHAR(500),
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -107,7 +112,9 @@ CREATE TABLE IF NOT EXISTS deletion_requests (
   reason VARCHAR(500) NOT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending', 'accepted', 'appealed', 'finalized', 'rejected')),
-  owner_response VARCHAR(500),
+  owner_response VARCHAR(1000),
+  previous_status VARCHAR(20) NOT NULL DEFAULT 'active',
+  resolution_note VARCHAR(500),
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   resolved_at TIMESTAMP
 );
@@ -164,7 +171,7 @@ VALUES ('admin_savore', '$2y$10$amU1w3A5pV44jp6My6StK.cp4xXm95C9iWEka2tTQl3oHOj6
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO categories (name)
-VALUES ('Breakfast'), ('Lunch'), ('Dinner'), ('Dessert'), ('Snack')
+VALUES ('Breakfast'), ('Lunch'), ('Dinner'), ('Dessert'), ('Snack'), ('Appetizer'), ('Main Dish'), ('Side Dish')
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO cuisines (name)

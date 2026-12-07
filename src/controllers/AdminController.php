@@ -1,4 +1,117 @@
 <?php
+function log_admin_action(PDO $pdo, int $adminId, string $action, string $targetType, int $targetId, string $reason): void {
+    $pdo->prepare('INSERT INTO admin_logs (admin_id,action,target_type,target_id,reason) VALUES (?,?,?,?,?)')
+        ->execute([$adminId, $action, $targetType, $targetId, $reason]);
+}
+
+function admin_filter(string $name, array $choices, string $default): string {
+    $value = $_GET[$name] ?? '';
+    return in_array($value, $choices, true) ? $value : $default;
+}
+
+function admin_search(): string {
+    return is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 100) : '';
+}
+
+function admin_page(PDO $pdo, string $sql, array $params): array {
+    $size = 20;
+    $page = max(1, min(1000000, (int) ($_GET['page'] ?? 1)));
+    $offset = ($page - 1) * $size;
+    $limit = $size + 1;
+    $stmt = $pdo->prepare($sql . " LIMIT {$limit} OFFSET {$offset}");
+    $stmt->execute($params);
+    $items = $stmt->fetchAll();
+    return ['items' => array_slice($items, 0, $size), 'page' => $page, 'has_more' => count($items) > $size];
+}
+
+function admin_users_page(PDO $pdo, string $search, string $access, string $verification): array {
+    $sql = 'SELECT id, username, email, email_verified_at, role, suspended_at, created_at FROM users WHERE 1=1';
+    $params = [];
+    if ($search !== '') {
+        $sql .= " AND (LOWER(username) LIKE LOWER(?) OR LOWER(COALESCE(email, '')) LIKE LOWER(?))";
+        $params = ["%{$search}%", "%{$search}%"];
+    }
+    if ($access === 'active') $sql .= ' AND suspended_at IS NULL';
+    if ($access === 'suspended') $sql .= ' AND suspended_at IS NOT NULL';
+    if ($verification === 'verified') $sql .= ' AND email_verified_at IS NOT NULL';
+    if ($verification === 'unverified') $sql .= " AND email <> '' AND email_verified_at IS NULL";
+    if ($verification === 'missing') $sql .= " AND (email IS NULL OR email = '')";
+    return admin_page($pdo, $sql . ' ORDER BY created_at DESC, id DESC', $params);
+}
+
+function manage_admin_user(PDO $pdo, int $userId): void {
+    $adminId = require_admin();
+    require_csrf();
+    $action = input()['action'] ?? '';
+    if (!in_array($action, ['suspend', 'restore', 'send-verification', 'reset-verification'], true)) {
+        json_response(false, null, 'Choose an account action', 422);
+    }
+    if ($action === 'send-verification') issue_account_verification($pdo, $userId, null, $adminId);
+
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT role, suspended_at, email_verified_at FROM users WHERE id=? FOR UPDATE');
+        $stmt->execute([$userId]);
+        $user = $stmt->fetch();
+        if (!$user || $user['role'] === 'admin') {
+            $pdo->rollBack();
+            if (!$user) json_response(false, null, 'Account not found', 404);
+            json_response(false, null, 'Administrator accounts are protected', 403);
+        }
+        $suspended = $user['suspended_at'] !== null;
+        if ($action === 'suspend' && !$suspended) {
+            $pdo->prepare('UPDATE users SET suspended_at=CURRENT_TIMESTAMP, session_version=session_version+1 WHERE id=?')->execute([$userId]);
+            $pdo->prepare('DELETE FROM account_email_tokens WHERE user_id=?')->execute([$userId]);
+            log_admin_action($pdo, $adminId, 'suspend_user', 'user', $userId, 'Suspended account access');
+            $suspended = true;
+        } elseif ($action === 'restore' && $suspended) {
+            $pdo->prepare('UPDATE users SET suspended_at=NULL WHERE id=?')->execute([$userId]);
+            log_admin_action($pdo, $adminId, 'restore_user', 'user', $userId, 'Restored account access');
+            $suspended = false;
+        } elseif ($action === 'reset-verification' && $user['email_verified_at'] !== null) {
+            $pdo->prepare('UPDATE users SET email_verified_at=NULL WHERE id=?')->execute([$userId]);
+            $pdo->prepare('DELETE FROM account_email_tokens WHERE user_id=?')->execute([$userId]);
+            log_admin_action($pdo, $adminId, 'reset_email_verification', 'user', $userId, 'Required the account to verify its email again');
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    json_response(true, [
+        'suspended' => $suspended,
+        'email_verified' => $action !== 'reset-verification' && $user['email_verified_at'] !== null,
+    ]);
+}
+
+function admin_recipe_statuses(): array {
+    return [
+        'pending_approval' => 'Awaiting approval',
+        'active' => 'Published',
+        'hidden' => 'Hidden',
+        'rejected' => 'Rejected',
+        'pending_deletion' => 'Pending removal',
+        'removed' => 'Removed',
+    ];
+}
+
+function admin_recipes_page(PDO $pdo, string $search, string $status): array {
+    $sql = 'SELECT r.id, r.title, r.description, r.status, r.revision, r.rejection_reason, u.username
+            FROM recipes r JOIN users u ON u.id=r.user_id WHERE 1=1';
+    $params = [];
+    if ($status !== 'all') {
+        $sql .= ' AND r.status=?';
+        $params[] = $status;
+    }
+    if ($search !== '') {
+        $sql .= ' AND (LOWER(r.title) LIKE LOWER(?) OR LOWER(u.username) LIKE LOWER(?))';
+        $params[] = "%{$search}%";
+        $params[] = "%{$search}%";
+    }
+    $order = $status === 'pending_approval' ? 'r.updated_at ASC, r.id ASC' : 'r.updated_at DESC, r.id DESC';
+    return admin_page($pdo, $sql . ' ORDER BY ' . $order, $params);
+}
+
 function removal_reason_options(): array {
     return [
         'spam' => 'Spam or promotional content',
@@ -10,22 +123,17 @@ function removal_reason_options(): array {
 }
 function list_pending_recipes(PDO $pdo): void {
     require_admin();
-    $stmt = $pdo->query("SELECT r.id,r.title,r.description,r.created_at,u.username FROM recipes r JOIN users u ON u.id=r.user_id WHERE r.status='pending_approval' ORDER BY r.created_at ASC");
+    $stmt = $pdo->query("SELECT r.id,r.title,r.description,r.revision,r.created_at,u.username FROM recipes r JOIN users u ON u.id=r.user_id WHERE r.status='pending_approval' ORDER BY r.updated_at ASC,r.id ASC");
     json_response(true, $stmt->fetchAll());
 }
 function approve_recipe(PDO $pdo, int $recipeId): void {
     $adminId = require_admin();
     require_csrf();
+    $revision = review_revision(input());
     try {
         $pdo->beginTransaction();
-        $update = $pdo->prepare("UPDATE recipes SET status='active' WHERE id=? AND status='pending_approval'");
-        $update->execute([$recipeId]);
-        if (!$update->rowCount()) {
-            $pdo->rollBack();
-            json_response(false, null, 'Recipe is not pending approval', 409);
-        }
-        $pdo->prepare("INSERT INTO admin_logs (admin_id,action,target_type,target_id,reason) VALUES (?,'approve_recipe','recipe',?,'Approved for publication')")
-            ->execute([$adminId, $recipeId]);
+        review_recipe($pdo, $recipeId, 'active', null, $revision);
+        log_admin_action($pdo, $adminId, 'approve_recipe', 'recipe', $recipeId, 'Approved for publication');
         $owner = $pdo->prepare('SELECT r.title,u.email,u.username,u.email_verified_at FROM recipes r JOIN users u ON u.id = r.user_id WHERE r.id = ?');
         $owner->execute([$recipeId]);
         $recipeOwner = $owner->fetch();
@@ -59,6 +167,49 @@ function approve_recipe(PDO $pdo, int $recipeId): void {
     };
     json_response(true, ['notification_status' => $notificationStatus], $message);
 }
+
+function review_revision(array $data): ?int {
+    if (!array_key_exists('revision', $data)) return null;
+    $revision = filter_var($data['revision'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($revision === false) json_response(false, null, 'Invalid recipe revision', 422);
+    return $revision;
+}
+
+function review_recipe(PDO $pdo, int $recipeId, string $status, ?string $reason, ?int $revision): void {
+    $sql = "UPDATE recipes SET status=?, rejection_reason=? WHERE id=? AND status='pending_approval'";
+    $params = [$status, $reason, $recipeId];
+    if ($revision !== null) {
+        $sql .= ' AND revision=?';
+        $params[] = $revision;
+    }
+    $update = $pdo->prepare($sql);
+    $update->execute($params);
+    if ($update->rowCount() !== 1) {
+        $pdo->rollBack();
+        json_response(false, null, 'The submission changed. Reload the queue and review its current version.', 409);
+    }
+}
+
+function reject_recipe(PDO $pdo, int $recipeId): void {
+    $adminId = require_admin();
+    require_csrf();
+    $data = input();
+    $revision = review_revision($data);
+    $reason = is_string($data['reason'] ?? null) ? trim($data['reason']) : '';
+    if ($reason === '' || mb_strlen($reason) > 500) {
+        json_response(false, null, 'Enter a rejection reason of up to 500 characters', 422);
+    }
+    $pdo->beginTransaction();
+    try {
+        review_recipe($pdo, $recipeId, 'rejected', $reason, $revision);
+        log_admin_action($pdo, $adminId, 'reject_recipe', 'recipe', $recipeId, $reason);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    json_response(true, ['status' => 'rejected'], 'Recipe rejected');
+}
 function admin_removal_reasons(): void {
     require_admin();
     $options = [];
@@ -66,24 +217,149 @@ function admin_removal_reasons(): void {
     json_response(true, $options);
 }
 function request_removal(PDO $pdo, int $recipeId): void {
-    $adminId = require_admin(); require_csrf(); $input = input(); $code = $input['reason_code'] ?? ''; $options = removal_reason_options();
-    if (!isset($options[$code])) json_response(false, null, 'Choose a removal reason', 422);
-    $detail = trim($input['details'] ?? '');
+    $adminId = require_admin();
+    require_csrf();
+    $data = input();
+    $code = $data['reason_code'] ?? '';
+    $options = removal_reason_options();
+    if (!is_string($code) || !isset($options[$code])) json_response(false, null, 'Choose a removal reason', 422);
+    $detail = is_string($data['details'] ?? null) ? trim($data['details']) : '';
+    if (mb_strlen($detail) > 400) json_response(false, null, 'Enter up to 400 characters of details', 422);
     if ($code === 'other' && mb_strlen($detail) < 10) json_response(false, null, 'Explain the other reason in at least 10 characters', 422);
     $reason = $options[$code] . ($detail !== '' ? ': ' . $detail : '');
-    try { $pdo->beginTransaction(); $update = $pdo->prepare("UPDATE recipes SET status='pending_deletion' WHERE id=? AND status='active'"); $update->execute([$recipeId]); if (!$update->rowCount()) { $pdo->rollBack(); json_response(false, null, 'Active recipe not found', 404); }
-        $pdo->prepare('INSERT INTO deletion_requests (recipe_id,admin_id,reason) VALUES (?,?,?)')->execute([$recipeId, $adminId, $reason]); $pdo->prepare("INSERT INTO admin_logs (admin_id,action,target_type,target_id,reason) VALUES (?,'request_removal','recipe',?,?)")->execute([$adminId,$recipeId,$reason]); $pdo->commit(); json_response(true, null, 'Removal requested');
-    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); json_response(false, null, 'Could not request removal', 400); }
+    $pdo->beginTransaction();
+    try {
+        $lookup = $pdo->prepare('SELECT status FROM recipes WHERE id=? FOR UPDATE');
+        $lookup->execute([$recipeId]);
+        $previous = $lookup->fetchColumn();
+        if ($previous !== 'active' && $previous !== 'hidden') {
+            $pdo->rollBack();
+            if ($previous === false) json_response(false, null, 'Recipe not found', 404);
+            json_response(false, null, 'Only published or hidden recipes can be queued for removal', 409);
+        }
+        $pdo->prepare("UPDATE recipes SET status='pending_deletion' WHERE id=?")->execute([$recipeId]);
+        $pdo->prepare('INSERT INTO deletion_requests (recipe_id,admin_id,reason,previous_status) VALUES (?,?,?,?)')
+            ->execute([$recipeId, $adminId, $reason, $previous]);
+        log_admin_action($pdo, $adminId, 'request_removal', 'recipe', $recipeId, $reason);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    json_response(true, null, 'Removal requested');
 }
+
+function deletion_requests_query(): string {
+    return 'SELECT d.id, d.recipe_id, d.reason, d.status, d.owner_response, d.resolution_note,
+                   d.created_at, d.resolved_at, d.previous_status, r.title, r.status AS recipe_status,
+                   u.username AS owner_name, a.username AS admin_name
+            FROM deletion_requests d
+            JOIN recipes r ON r.id=d.recipe_id
+            JOIN users u ON u.id=r.user_id
+            JOIN users a ON a.id=d.admin_id';
+}
+
+function admin_removals_page(PDO $pdo, string $status): array {
+    $sql = deletion_requests_query();
+    $params = [];
+    if ($status === 'open') {
+        $sql .= " WHERE d.status IN ('pending','appealed')";
+    } elseif ($status !== 'all') {
+        $sql .= ' WHERE d.status=?';
+        $params[] = $status;
+    }
+    return admin_page($pdo, $sql . ' ORDER BY d.created_at DESC, d.id DESC', $params);
+}
+
 function list_deletion_requests(PDO $pdo): void {
     require_admin();
-    $stmt = $pdo->query('SELECT d.id,d.recipe_id,d.reason,d.status,d.created_at,r.title,u.username owner_name,a.username admin_name FROM deletion_requests d JOIN recipes r ON r.id=d.recipe_id JOIN users u ON u.id=r.user_id JOIN users a ON a.id=d.admin_id ORDER BY d.created_at DESC');
+    $stmt = $pdo->query(deletion_requests_query() . ' ORDER BY d.created_at DESC, d.id DESC');
     json_response(true, $stmt->fetchAll());
 }
+
+function resolve_removal(PDO $pdo, int $requestId): void {
+    $adminId = require_admin();
+    require_csrf();
+    $data = input();
+    $decision = $data['decision'] ?? '';
+    $note = is_string($data['note'] ?? null) ? trim($data['note']) : '';
+    if (!in_array($decision, ['remove', 'restore'], true) || mb_strlen($note) > 500) {
+        json_response(false, null, 'Choose a decision and enter an optional note of up to 500 characters', 422);
+    }
+
+    $lookup = $pdo->prepare('SELECT recipe_id, previous_status FROM deletion_requests WHERE id=?');
+    $lookup->execute([$requestId]);
+    $request = $lookup->fetch();
+    if (!$request) json_response(false, null, 'Removal request not found', 404);
+    $recipeId = (int) $request['recipe_id'];
+    $restore = $decision === 'restore';
+    $recipeStatus = $restore ? ($request['previous_status'] === 'hidden' ? 'hidden' : 'active') : 'removed';
+    $requestStatus = $restore ? 'rejected' : 'finalized';
+    $fallbackNote = $restore ? 'Removal dismissed by an administrator' : 'Removal upheld by an administrator';
+
+    $pdo->beginTransaction();
+    try {
+        $lock = $pdo->prepare('SELECT status FROM recipes WHERE id=? FOR UPDATE');
+        $lock->execute([$recipeId]);
+        if ($lock->fetchColumn() !== 'pending_deletion') {
+            $pdo->rollBack();
+            json_response(false, null, 'This recipe no longer has a pending removal', 409);
+        }
+        $update = $pdo->prepare("UPDATE deletion_requests SET status=?, resolution_note=?, resolved_at=CURRENT_TIMESTAMP
+                                WHERE id=? AND status IN ('pending','appealed')");
+        $update->execute([$requestStatus, $note !== '' ? $note : null, $requestId]);
+        if ($update->rowCount() !== 1) {
+            $pdo->rollBack();
+            json_response(false, null, 'This removal request has already been resolved', 409);
+        }
+        $pdo->prepare('UPDATE recipes SET status=? WHERE id=?')->execute([$recipeStatus, $recipeId]);
+        log_admin_action($pdo, $adminId, $restore ? 'restore_recipe' : 'finalize_removal', 'recipe', $recipeId, $note !== '' ? $note : $fallbackNote);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    json_response(true, ['status' => $requestStatus, 'recipe_status' => $recipeStatus], $fallbackNote);
+}
 function owner_respond(PDO $pdo, int $requestId): void {
-    $uid = require_login(); require_csrf(); $in = input(); $stmt = $pdo->prepare('SELECT d.*,r.user_id owner_id FROM deletion_requests d JOIN recipes r ON r.id=d.recipe_id WHERE d.id=?'); $stmt->execute([$requestId]); $request = $stmt->fetch();
-    if (!$request || (int) $request['owner_id'] !== $uid) json_response(false, null, 'Not found', 404); if ($request['status'] !== 'pending') json_response(false, null, 'Already answered', 409);
-    if (($in['choice'] ?? '') === 'accept') { $pdo->prepare("UPDATE deletion_requests SET status='accepted',resolved_at=NOW() WHERE id=?")->execute([$requestId]); $pdo->prepare("UPDATE recipes SET status='removed' WHERE id=?")->execute([$request['recipe_id']]); json_response(true, null, 'Recipe removed'); }
-    if (($in['choice'] ?? '') === 'appeal' && trim($in['message'] ?? '') !== '') { $pdo->prepare("UPDATE deletion_requests SET status='appealed',owner_response=? WHERE id=?")->execute([trim($in['message']),$requestId]); json_response(true, null, 'Appeal sent'); }
-    json_response(false, null, 'Provide accept, or appeal with a message', 422);
+    $userId = require_login();
+    require_csrf();
+    $data = input();
+    $choice = $data['choice'] ?? '';
+    $message = is_string($data['message'] ?? null) ? trim($data['message']) : '';
+    if ($choice !== 'accept' && ($choice !== 'appeal' || $message === '' || mb_strlen($message) > 1000)) {
+        json_response(false, null, 'Accept the removal or enter an appeal of up to 1,000 characters', 422);
+    }
+    $lookup = $pdo->prepare('SELECT recipe_id FROM deletion_requests WHERE id=?');
+    $lookup->execute([$requestId]);
+    $recipeId = (int) $lookup->fetchColumn();
+
+    $pdo->beginTransaction();
+    try {
+        $status = owned_recipe_status($pdo, $recipeId, $userId, true);
+        if ($status !== 'pending_deletion') {
+            $pdo->rollBack();
+            if ($status === false) json_response(false, null, 'Removal request not found', 404);
+            json_response(false, null, 'This recipe no longer has a pending removal', 409);
+        }
+        if ($choice === 'accept') {
+            $update = $pdo->prepare("UPDATE deletion_requests SET status='accepted',resolved_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'");
+            $update->execute([$requestId]);
+        } else {
+            $update = $pdo->prepare("UPDATE deletion_requests SET status='appealed',owner_response=? WHERE id=? AND status='pending'");
+            $update->execute([$message, $requestId]);
+        }
+        if ($update->rowCount() !== 1) {
+            $pdo->rollBack();
+            json_response(false, null, 'This removal request has already been answered', 409);
+        }
+        if ($choice === 'accept') {
+            $pdo->prepare("UPDATE recipes SET status='removed' WHERE id=?")->execute([$recipeId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+    json_response(true, null, $choice === 'accept' ? 'Recipe removed' : 'Appeal sent');
 }

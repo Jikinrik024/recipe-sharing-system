@@ -16,7 +16,26 @@ async function postJSON(path, body) { return api(path, { method: 'POST', headers
 function url(path) { return BASE + path; }
 function imageUrl(path) { return path ? (/^https?:\/\//i.test(path) ? path : `${BASE}/${path}`) : ''; }
 function escapeHtml(value) { const node = document.createElement('span'); node.textContent = value || ''; return node.innerHTML; }
-function card(recipe) { const image = imageUrl(recipe.cover); const tags = [recipe.category_name, recipe.cuisine_name].filter(Boolean).map(escapeHtml).join(' · '); const rating = Number(recipe.rating_count) ? `★ ${recipe.average_rating} (${recipe.rating_count})` : 'No ratings yet'; const link = url('/recipe?id=' + recipe.id); return `<article class="card"><a href="${link}">${image ? `<img src="${image}" alt="">` : '<div class="placeholder"></div>'}</a><div class="card-body"><p class="meta">by ${escapeHtml(recipe.username)}</p><h2><a href="${link}">${escapeHtml(recipe.title)}</a></h2><p class="tags">${tags || 'Community recipe'}</p><p class="rating">${rating}</p><p>${escapeHtml(recipe.description || 'A delicious recipe from the Savore community.')}</p></div></article>`; }
+function card(recipe, index = 0) {
+  const image = imageUrl(recipe.cover);
+  const loading = index < 3 ? 'eager' : 'lazy';
+  const cover = image
+    ? `<img src="${image}" alt="" loading="${loading}" decoding="async">`
+    : '<div class="placeholder"></div>';
+  const tags = [recipe.category_name, recipe.cuisine_name].filter(Boolean).map(escapeHtml).join(' · ');
+  const rating = Number(recipe.rating_count) ? `★ ${recipe.average_rating} (${recipe.rating_count})` : 'No ratings yet';
+  const link = url('/recipe?id=' + recipe.id);
+  return `<article class="card">
+    <a href="${link}">${cover}</a>
+    <div class="card-body">
+      <p class="meta">by ${escapeHtml(recipe.username)}</p>
+      <h2><a href="${link}">${escapeHtml(recipe.title)}</a></h2>
+      <p class="tags">${tags || 'Community recipe'}</p>
+      <p class="rating">${rating}</p>
+      <p>${escapeHtml(recipe.description || 'A delicious recipe from the Savore community.')}</p>
+    </div>
+  </article>`;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   const logout = document.querySelector('#logout');

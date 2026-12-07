@@ -1,15 +1,39 @@
-<main>
-  <form id="form" class="form" enctype="multipart/form-data">
-    <p class="eyebrow">Share with the community</p>
-    <h1>Add a recipe</h1>
-    <p id="error" class="error"></p>
-    <label>Title<input name="title" required></label>
+<?php
+$editing = $options['editing'] ?? false;
+$recipeId = $editing ? filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
+$recipeStatus = $recipeId ? owned_recipe_status($pdo, $recipeId, $user['id']) : false;
+if ($editing && ($recipeStatus === false || !in_array($recipeStatus, EDITABLE_RECIPE_STATUSES, true))):
+    http_response_code($recipeStatus === false ? 404 : 409);
+?>
+<main class="container">
+  <section class="form">
+    <h1><?= $recipeStatus === false ? 'Recipe not found' : 'Recipe under moderation' ?></h1>
+    <a class="button" href="<?= url('/my-recipes') ?>">My Recipes</a>
+  </section>
+</main>
+<?php elseif ($user['email_verified_at'] === null): ?>
+<main class="container">
+  <section class="form">
+    <h1>Verify your email to submit recipes</h1>
+    <p>Open Account to add your email or resend the verification link.</p>
+    <a class="button" href="<?= url('/account') ?>">Account</a>
+  </section>
+</main>
+<?php else: ?>
+<main class="container">
+  <form id="recipeForm" class="form" enctype="multipart/form-data" data-recipe-id="<?= $recipeId ?? '' ?>">
+    <h1><?= $editing ? 'Edit recipe' : 'Add a recipe' ?></h1>
+    <?php if ($editing): ?>
+      <p>Saving changes sends this recipe back for approval.</p>
+    <?php endif; ?>
+    <p id="recipeFormError" class="error" role="alert"></p>
+    <label>Title<input name="title" maxlength="150" required></label>
     <label>Description<textarea name="description" rows="3"></textarea></label>
     <div class="form-row">
       <label>
-        Category
+        Dish type
         <select name="category_id" id="category">
-          <option value="">Select category</option>
+          <option value="">Select dish type</option>
         </select>
       </label>
       <label>
@@ -33,6 +57,18 @@
       <label>Servings<input name="servings" type="number" min="1" value="1"></label>
     </div>
     <label>
+      Taste
+      <select name="taste">
+        <option value="">Choose a primary taste (optional)</option>
+        <?php foreach (RECIPE_TASTES as $taste => $label): ?>
+          <option value="<?= e($taste) ?>"><?= e($label) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <?php if ($editing): ?>
+      <div id="existingRecipeImages" class="recipe-edit-images"></div>
+    <?php endif; ?>
+    <label>
       Images
       <input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple>
     </label>
@@ -42,67 +78,8 @@
     <h2>Steps</h2>
     <div id="steps"></div>
     <button type="button" id="addStep">Add step</button>
-    <p><button>Submit for approval</button></p>
+    <p><button id="submitRecipe" disabled><?= $editing ? 'Save changes for approval' : 'Submit for approval' ?></button></p>
   </form>
 </main>
-<script>
-function addOptions(select, values) {
-  values.forEach(value => {
-    const option = document.createElement('option');
-    option.value = value.id;
-    option.textContent = value.name;
-    select.append(option);
-  });
-}
-
-async function init() {
-  const [categories, cuisines] = await Promise.all([
-    api('/meta/categories'),
-    api('/meta/cuisines'),
-  ]);
-  addOptions(category, categories);
-  addOptions(cuisine, cuisines);
-}
-
-function row(host, fields) {
-  const container = document.createElement('div');
-  container.className = 'field-row';
-  container.innerHTML = fields
-    .map(field => `<input placeholder="${field}" data-field="${field}">`)
-    .join('') + '<button type="button">×</button>';
-  container.querySelector('button').onclick = () => container.remove();
-  host.append(container);
-}
-
-addIngredient.onclick = () => row(ingredients, ['name', 'quantity', 'unit']);
-addStep.onclick = () => row(steps, ['instruction']);
-addIngredient.click();
-addStep.click();
-
-function rows(host) {
-  return [...host.children].map(container => Object.fromEntries(
-    [...container.querySelectorAll('[data-field]')]
-      .map(input => [input.dataset.field, input.value]),
-  ));
-}
-
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  try {
-    const formData = new FormData(form);
-    formData.delete('images');
-    for (const file of form.elements.images.files) {
-      formData.append('images[]', file);
-    }
-    formData.append('ingredients', JSON.stringify(rows(ingredients)));
-    formData.append('steps', JSON.stringify(rows(steps)));
-
-    const result = await api('/recipes', { method: 'POST', body: formData });
-    location.href = url('/recipe?id=' + result.id);
-  } catch (reason) {
-    error.textContent = reason.message;
-  }
-});
-
-init();
-</script>
+<script src="<?= url('/assets/js/recipe-form.js') ?>" defer></script>
+<?php endif; ?>

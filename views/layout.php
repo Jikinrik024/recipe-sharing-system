@@ -13,16 +13,19 @@
 <script src="<?= url('/assets/js/app.js') ?>"></script>
 </head>
 <body>
-<header class="site-header"><nav class="container nav">
+<header class="site-header"><nav class="container nav" aria-label="Main navigation">
   <a class="brand" href="<?= url('/') ?>">savore<span>.</span></a>
   <div class="nav-links">
-    <a href="<?= url('/') ?>">Discover</a>
+    <a href="<?= url('/') ?>">Home</a>
+    <a href="<?= url('/catalog') ?>">Catalog</a>
+    <a href="<?= url('/about') ?>">About Us</a>
     <?php if ($user): ?>
       <a href="<?= url('/create') ?>">Add recipe</a>
+      <a href="<?= url('/my-recipes') ?>">My Recipes</a>
       <a href="<?= url('/saved') ?>">Saved</a>
       <a href="<?= url('/account') ?>">Account</a>
       <?php if ($user['role'] === 'admin'): ?>
-        <a href="<?= url('/admin/deletions') ?>">Moderation</a>
+        <a href="<?= url('/admin') ?>">Admin</a>
       <?php endif; ?>
       <button id="logout">Log out</button>
     <?php else: ?>
