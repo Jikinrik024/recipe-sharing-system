@@ -3,6 +3,7 @@ function base_url(): string { return $GLOBALS['SAVORE_BASE'] ?? ''; }
 function url(string $path = '/'): string { return base_url() . $path; }
 function e($value): string { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function redirect(string $path): void { finish_response(); header('Location: ' . url($path)); exit; }
+function sign_in_path(string $role): string { return $role === 'admin' ? '/admin' : '/catalog'; }
 function current_user(): ?array {
     if (empty($_SESSION['user_id'])) return null;
     static $user;
