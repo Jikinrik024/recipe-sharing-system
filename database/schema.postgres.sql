@@ -101,7 +101,9 @@ CREATE TABLE IF NOT EXISTS recipe_comments (
   id SERIAL PRIMARY KEY,
   recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  parent_id INTEGER REFERENCES recipe_comments(id) ON DELETE SET NULL,
   body VARCHAR(1000) NOT NULL,
+  deleted_at TIMESTAMP NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -138,6 +140,7 @@ CREATE INDEX IF NOT EXISTS recipe_images_recipe_idx ON recipe_images (recipe_id,
 CREATE INDEX IF NOT EXISTS saved_recipes_recipe_idx ON saved_recipes (recipe_id);
 CREATE INDEX IF NOT EXISTS recipe_ratings_user_idx ON recipe_ratings (user_id);
 CREATE INDEX IF NOT EXISTS recipe_comments_recipe_created_idx ON recipe_comments (recipe_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS recipe_comments_parent_idx ON recipe_comments (parent_id);
 CREATE INDEX IF NOT EXISTS deletion_requests_recipe_idx ON deletion_requests (recipe_id);
 
 CREATE OR REPLACE FUNCTION update_updated_at()
@@ -172,7 +175,7 @@ VALUES ('admin_savore', '$2y$10$amU1w3A5pV44jp6My6StK.cp4xXm95C9iWEka2tTQl3oHOj6
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO categories (name)
-VALUES ('Breakfast'), ('Lunch'), ('Dinner'), ('Dessert'), ('Snack'), ('Appetizer'), ('Main Dish'), ('Side Dish')
+VALUES ('Breakfast'), ('Lunch'), ('Dinner'), ('Dessert'), ('Snack'), ('Appetizer'), ('Main Dish'), ('Side Dish'), ('Drink')
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO cuisines (name)

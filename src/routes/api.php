@@ -30,7 +30,9 @@ function handle_api(string $path, string $method, PDO $pdo): void {
     elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'save' && $method === 'POST') toggle_save($pdo, $id);
     elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'save' && $method === 'DELETE') remove_saved_recipe($pdo, $id);
     elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'rating' && $method === 'POST') rate_recipe($pdo, $id);
-    elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'comments' && $method === 'POST') add_comment($pdo, $id);
+    elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'comments' && !isset($parts[3]) && $method === 'POST') add_comment($pdo, $id);
+    elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'comments' && $method === 'DELETE'
+        && ctype_digit($parts[3] ?? '') && !isset($parts[4])) delete_comment($pdo, $id, (int) $parts[3]);
     elseif ($path === 'saved' && $method === 'GET') my_saved($pdo);
     elseif (($parts[0] ?? '') === 'admin' && ($parts[1] ?? '') === 'recipes' && ctype_digit($parts[2] ?? '') && ($parts[3] ?? '') === 'approve' && $method === 'POST') approve_recipe($pdo, (int) $parts[2]);
     elseif (($parts[0] ?? '') === 'admin' && ($parts[1] ?? '') === 'recipes' && ctype_digit($parts[2] ?? '') && ($parts[3] ?? '') === 'request-removal' && $method === 'POST') request_removal($pdo, (int) $parts[2]);

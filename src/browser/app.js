@@ -51,6 +51,7 @@ async function api(path, options = {}) {
 }
 async function postJSON(path, body) { return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
 function url(path) { return BASE + path; }
+function authorUrl(username) { return url('/profile?username=' + encodeURIComponent(username)); }
 function imageUrl(path) { return path ? (/^https?:\/\//i.test(path) ? path : `${BASE}/${path}`) : ''; }
 function escapeHtml(value) { const node = document.createElement('span'); node.textContent = value || ''; return node.innerHTML; }
 
@@ -72,7 +73,7 @@ function card(recipe, index = 0, allowSave = false) {
   }
   return `<article class="card">
     <div class="card-visual"><a href="${link}">${cover}<span class="card-caption"><strong>${title}</strong><small>${tags || 'Community recipe'}</small></span></a>${save}</div>
-    <div class="card-body"><p class="meta">@${escapeHtml(recipe.username)}</p><p class="rating">${rating}</p></div>
+    <div class="card-body"><p class="meta"><a class="author-link" href="${escapeHtml(authorUrl(recipe.username))}">@${escapeHtml(recipe.username)}</a></p><p class="rating">${rating}</p></div>
   </article>`;
 }
 

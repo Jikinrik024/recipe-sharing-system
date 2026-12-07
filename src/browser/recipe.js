@@ -135,67 +135,199 @@ function initializeRecipeTabs() {
 
 }
 
-function commentNode(comment) {
-  const item = document.createElement('article');
-  item.className = 'comment';
-  const meta = element(
-    'p',
-    `${comment.username} · ${new Date(comment.created_at).toLocaleDateString()}`,
-  );
-  meta.className = 'meta';
-  item.append(meta, element('p', comment.body));
-  return item;
-}
-
 function commentsPanel(recipe, user) {
-  const panel = document.createElement('section');
+  const panel = element('section');
   panel.className = 'comments';
-  panel.append(element('h2', `Comments (${recipe.comments.length})`));
+  const heading = element('h2');
+  const list = element('div');
+  const composerHome = element('div');
+  const threads = new Map();
+  const commentsById = new Map(recipe.comments.map(comment => [Number(comment.id), comment]));
+  const commentsPath = `/recipes/${recipe.id}/comments`;
+  let count = recipe.comments.filter(comment => !comment.deleted_at).length;
+  let replyTo = null;
 
-  const list = document.createElement('div');
-  recipe.comments.forEach(comment => list.append(commentNode(comment)));
-  panel.append(list);
+  function updateCount() {
+    heading.textContent = `Comments (${count})`;
+  }
+
+  updateCount();
+  panel.append(heading, list, composerHome);
+  const form = element('form');
+  form.className = 'comment-form';
+  const formLabel = element('label', 'Add a comment');
+  const input = element('textarea');
+  input.id = 'recipe-comment-body';
+  input.rows = 3;
+  input.maxLength = 1000;
+  input.required = true;
+  formLabel.htmlFor = input.id;
+  const formError = element('p');
+  formError.className = 'error';
+  formError.setAttribute('role', 'alert');
+  const formActions = element('div');
+  formActions.className = 'comment-actions';
+  const submit = element('button', 'Post comment');
+  submit.type = 'submit';
+  const cancel = element('button', 'Cancel reply');
+  cancel.type = 'button';
+  cancel.hidden = true;
+  formActions.append(submit, cancel);
+  form.append(formLabel, input, formError, formActions);
+
+  function resetComposer() {
+    replyTo = null;
+    input.value = '';
+    formError.textContent = '';
+    formLabel.textContent = 'Add a comment';
+    submit.textContent = 'Post comment';
+    cancel.hidden = true;
+    composerHome.append(form);
+  }
+
+  function canReply(comment) {
+    for (let level = 0; comment && level < recipe.max_reply_depth; level += 1) {
+      comment = commentsById.get(Number(comment.parent_id));
+    }
+    return !comment;
+  }
+
+  function addNode(comment) {
+    const node = element('article');
+    node.className = 'comment';
+    const content = element('div');
+    const replies = element('div');
+    replies.className = 'comment-replies';
+    node.append(content, replies);
+
+    if (comment.deleted_at) {
+      content.append(element('p', 'Comment deleted'));
+      content.className = 'comment-deleted';
+    } else {
+      const meta = element('p');
+      meta.className = 'meta';
+      const author = element('a', `@${comment.username}`);
+      author.className = 'author-link';
+      author.href = authorUrl(comment.username);
+      meta.append(author, ` \u00b7 ${new Date(comment.created_at).toLocaleDateString()}`);
+      const body = element('p', comment.body);
+      body.className = 'comment-body';
+      content.append(meta, body);
+
+      if (user) {
+        const actions = element('div');
+        actions.className = 'comment-actions';
+        if (canReply(comment)) {
+          const reply = element('button', 'Reply');
+          reply.type = 'button';
+          reply.addEventListener('click', () => {
+            if (submit.disabled) return;
+            if (replyTo?.id !== Number(comment.id)) {
+              replyTo = { id: Number(comment.id), trigger: reply, mention: `@${comment.username}` };
+              input.value = replyTo.mention + ' ';
+              formError.textContent = '';
+            }
+            formLabel.textContent = `Reply to ${replyTo.mention}`;
+            submit.textContent = 'Post reply';
+            cancel.hidden = false;
+            content.append(form);
+            input.focus();
+          });
+          actions.append(reply);
+        }
+        content.append(actions);
+
+        if (user.id === Number(comment.user_id) || user.role === 'admin') {
+          const remove = element('button', 'Delete');
+          remove.type = 'button';
+          remove.className = 'comment-delete';
+          const error = element('p');
+          error.className = 'error';
+          error.setAttribute('role', 'alert');
+          error.hidden = true;
+          remove.addEventListener('click', async () => {
+            if (!confirm('Are you sure you want to delete this comment?')) return;
+            remove.disabled = true;
+            error.hidden = true;
+            try {
+              await api(commentsPath + '/' + comment.id, { method: 'DELETE' });
+              const wasReplyingHere = replyTo?.id === Number(comment.id);
+              if (wasReplyingHere) resetComposer();
+              content.className = 'comment-deleted';
+              content.replaceChildren(element('p', 'Comment deleted'));
+              if (wasReplyingHere) input.focus();
+              count -= 1;
+              updateCount();
+            } catch (reason) {
+              error.textContent = reason.message;
+              error.hidden = false;
+              remove.disabled = false;
+            }
+          });
+          actions.append(remove);
+          content.append(error);
+        }
+      }
+    }
+    const thread = { node, replies };
+    threads.set(Number(comment.id), thread);
+    return thread;
+  }
+
+  // Build all nodes before attaching replies so their order in the API is independent of their parents.
+  recipe.comments.forEach(addNode);
+  for (const comment of recipe.comments) {
+    const { node } = threads.get(Number(comment.id));
+    const parent = threads.get(Number(comment.parent_id));
+    if (parent) parent.replies.prepend(node);
+    else list.append(node);
+  }
 
   if (user) {
-    const form = document.createElement('form');
-    form.className = 'comment-form';
-    const input = document.createElement('textarea');
-    input.rows = 3;
-    input.maxLength = 1000;
-    input.placeholder = 'Share a helpful comment…';
-    input.setAttribute('aria-label', 'Comment');
-    input.required = true;
-    const error = element('p');
-    error.className = 'error';
-    const submit = document.createElement('button');
-    submit.textContent = 'Post comment';
-    form.append(input, error, submit);
-    form.onsubmit = async event => {
+    composerHome.append(form);
+    cancel.addEventListener('click', () => {
+      const trigger = replyTo?.trigger;
+      resetComposer();
+      trigger?.focus();
+    });
+    form.addEventListener('submit', async event => {
       event.preventDefault();
-      try {
-        const comment = await postJSON(
-          `/recipes/${recipe.id}/comments`,
-          { body: input.value },
-        );
-        list.prepend(commentNode(comment));
-        input.value = '';
-        panel.querySelector('h2').textContent = `Comments (${list.children.length})`;
-        error.textContent = '';
-      } catch (reason) {
-        error.textContent = reason.message;
+      if (submit.disabled) return;
+      const target = replyTo;
+      const body = input.value.trim();
+      if (!body || body === target?.mention) {
+        formError.textContent = target ? 'Write a reply before posting.' : 'Write a comment before posting.';
+        return;
       }
-    };
-    panel.append(form);
+      submit.disabled = true;
+      cancel.disabled = true;
+      formError.textContent = '';
+      try {
+        const comment = await postJSON(commentsPath, { body, parent_id: target?.id });
+        commentsById.set(Number(comment.id), comment);
+        const { node } = addNode(comment);
+        if (target) threads.get(target.id).replies.append(node);
+        else list.prepend(node);
+        count += 1;
+        updateCount();
+        resetComposer();
+        if (target?.trigger.isConnected) target.trigger.focus();
+        else input.focus();
+      } catch (error) {
+        formError.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+        cancel.disabled = false;
+      }
+    });
   } else {
-    const link = document.createElement('a');
+    const link = element('a', 'Log in to add a comment');
     link.href = url('/login');
-    link.textContent = 'Log in to add a comment';
-    panel.append(link);
+    composerHome.append(link);
   }
 
   return panel;
 }
-
 if (initialRecipe) {
   const recipeData = JSON.parse(initialRecipe.textContent);
   const user = SAVORE.user;

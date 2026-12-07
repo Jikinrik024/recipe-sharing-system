@@ -75,10 +75,12 @@ CREATE TABLE IF NOT EXISTS recipe_ratings (
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS recipe_comments (
   id INT AUTO_INCREMENT PRIMARY KEY, recipe_id INT NOT NULL, user_id INT NOT NULL,
+  parent_id INT NULL, deleted_at TIMESTAMP NULL DEFAULT NULL,
   body VARCHAR(1000) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (parent_id) REFERENCES recipe_comments(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS deletion_requests (
   id INT AUTO_INCREMENT PRIMARY KEY, recipe_id INT NOT NULL, admin_id INT NOT NULL,
@@ -97,5 +99,5 @@ INSERT IGNORE INTO users (username, password_hash, role)
 VALUES ('admin_jikpogi', '$2y$10$/URwFNlwh576blri1.hgz.GPRc59q6mQDkMtcM9AFUZsYX4rSG27S', 'admin');
 INSERT IGNORE INTO users (username, password_hash, role)
 VALUES ('admin_savore', '$2y$10$amU1w3A5pV44jp6My6StK.cp4xXm95C9iWEka2tTQl3oHOj6MUrCa', 'admin');
-INSERT IGNORE INTO categories (name) VALUES ('Breakfast'),('Lunch'),('Dinner'),('Dessert'),('Snack'),('Appetizer'),('Main Dish'),('Side Dish');
+INSERT IGNORE INTO categories (name) VALUES ('Breakfast'),('Lunch'),('Dinner'),('Dessert'),('Snack'),('Appetizer'),('Main Dish'),('Side Dish'), ('Drink');
 INSERT IGNORE INTO cuisines (name) VALUES ('Filipino'),('Japanese'),('Italian'),('American'),('Korean');

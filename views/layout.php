@@ -1,7 +1,7 @@
 <?php
 /** @var string $view @var string $title @var string $content @var ?array $user @var string $csrf */
 $stylesheets = ['base', 'navigation', 'components'];
-if (in_array($view, ['catalog', 'recipe', 'create', 'saved', 'my-recipes'], true)) {
+if (in_array($view, ['catalog', 'public-profile', 'recipe', 'create', 'saved', 'my-recipes'], true)) {
     $stylesheets[] = 'recipes';
 }
 if (str_starts_with($view, 'admin/')) {
