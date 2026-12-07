@@ -758,22 +758,6 @@ body {
   font-weight: 700;
   margin-bottom: 22px;
 }
-.settings-layout {
-  display: grid;
-  grid-template-columns: minmax(145px, 225px) minmax(0, 1fr);
-  gap: 28px;
-}
-.settings-nav a {
-  display: block;
-  color: var(--brand);
-  font-weight: 700;
-  padding: .85rem .75rem;
-  border-bottom: 1px solid var(--line);
-}
-.settings-layout .form {
-  width: 100%;
-  margin-top: 0;
-}
 .upload-workspace .form {
   width: 100%;
   max-width: 1020px;
@@ -841,7 +825,7 @@ body {
   .landing {
     min-height: max(490px, calc(100svh - 110px));
   }
-  .auth-layout, .directory-dish-content, .about-story, .about-feature-grid, .settings-layout, .upload-workspace .upload-form {
+  .auth-layout, .directory-dish-content, .about-story, .about-feature-grid, .upload-workspace .upload-form {
     grid-template-columns: 1fr;
   }
   .directory-dish:nth-child(odd) img {
