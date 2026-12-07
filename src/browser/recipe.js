@@ -1,4 +1,4 @@
-const id = new URLSearchParams(location.search).get('id');
+const initialRecipe = document.querySelector('#recipe-data');
 const root = document.querySelector('#recipe');
 
 function element(tag, value = '') {
@@ -100,47 +100,10 @@ function saveControl(recipe, user) {
   return control;
 }
 
-function recipeSections(recipe) {
-  const section = element('div');
-  const tabs = element('div');
-  tabs.className = 'recipe-tabs';
-  tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', 'Recipe details');
-  section.append(tabs);
-
-  const ingredients = recipe.ingredients.map(ingredient =>
-    [ingredient.quantity, ingredient.unit, ingredient.name].filter(Boolean).join(' '));
-  const steps = recipe.steps.map(step => step.instruction);
-  const materials = typeof recipe.materials === 'string'
-    ? recipe.materials.split(/\r\n?|\n/).map(item => item.trim()).filter(Boolean)
-    : [];
-  const entries = [
-    ['ingredients', 'Ingredients', 'ul', ingredients, 'No ingredients listed for this recipe.'],
-    ['instructions', 'Instructions', 'ol', steps, 'No instructions listed for this recipe.'],
-  ];
-  if (materials.length) entries.splice(1, 0, ['materials', 'Materials', 'ul', materials]);
-  const sections = entries.map(([id, label, listType, items, empty], index) => {
-    const button = element('button', label);
-    button.type = 'button';
-    button.id = `recipe-tab-${id}`;
-    button.setAttribute('role', 'tab');
-    button.setAttribute('aria-controls', id);
-    tabs.append(button);
-
-    const panel = element('div');
-    panel.className = 'recipe-tab-panel';
-    panel.id = id;
-    panel.setAttribute('role', 'tabpanel');
-    panel.setAttribute('aria-labelledby', button.id);
-    panel.tabIndex = 0;
-    if (items.length) {
-      const list = element(listType);
-      list.append(...items.map(item => element('li', item)));
-      panel.append(list);
-    } else {
-      panel.append(element('p', empty));
-    }
-    section.append(panel);
+function initializeRecipeTabs() {
+  const tabs = root.querySelector('.recipe-tabs');
+  const sections = Array.from(tabs.querySelectorAll('[role="tab"]'), (button, index) => {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
     button.addEventListener('click', () => select(index));
     return { panel, button };
   });
@@ -167,9 +130,9 @@ function recipeSections(recipe) {
     select(target);
     sections[target].button.focus();
   });
-  const linkedTab = entries.findIndex(([id]) => location.hash === '#' + id);
+  const linkedTab = sections.findIndex(({ panel }) => location.hash === '#' + panel.id);
   select(Math.max(0, linkedTab));
-  return section;
+
 }
 
 function commentNode(comment) {
@@ -233,113 +196,37 @@ function commentsPanel(recipe, user) {
   return panel;
 }
 
-async function load() {
+if (initialRecipe) {
+  const recipeData = JSON.parse(initialRecipe.textContent);
   const user = SAVORE.user;
-  try {
-    const recipeData = await api('/recipes/' + encodeURIComponent(id));
-    document.title = recipeData.title + ' · Savore';
+  initializeRecipeTabs();
 
-    document.querySelector('#recipeCategory').textContent = recipeData.category_name || 'Recipe';
-    if (recipeData.category_id) {
-      document.querySelector('#recipeFilter').href = url('/catalog?filters=1&category=' + encodeURIComponent(recipeData.category_id));
-    }
+  if (recipeData.status === 'active') {
+    root.querySelector('.recipe-title-line').append(saveControl(recipeData, user));
+    root.querySelector('.recipe-heading').append(ratingPanel(recipeData, user));
+    root.append(commentsPanel(recipeData, user));
+  }
 
-    const layout = element('div');
-    layout.className = 'recipe-layout';
-    const media = element('div');
-    media.className = 'recipe-media';
-    const content = element('div');
-    const header = element('div');
-    header.className = 'recipe-heading';
-    const title = element('div');
-    title.className = 'recipe-heading-main';
-    const name = element('div');
-    name.className = 'recipe-title-line';
-    name.append(element('h1', recipeData.title));
-    title.append(name);
-    header.append(title);
-    content.append(header);
-    layout.append(media, content);
-    root.append(layout);
-
-    const stateMessage = {
-      pending_approval: 'This recipe is awaiting admin approval before appearing in the catalog.',
-      hidden: 'This recipe is hidden from the catalog.',
-      rejected: 'Submission rejected. ' + (recipeData.rejection_reason || ''),
-    }[recipeData.status];
-    if (stateMessage) {
-      const notice = element('p', stateMessage);
-      notice.className = 'approval-notice';
-      content.append(notice);
-    }
-
-    const minutes = Number(recipeData.prep_time || 0) + Number(recipeData.cook_time || 0);
-    const details = [recipeData.cuisine_name, recipeData.taste, minutes ? minutes + ' min' : ''].filter(Boolean);
-    if (details.length) {
-      const tags = element('p', details.join(' · '));
-      tags.className = 'recipe-summary';
-      title.append(tags);
-    }
-    if (recipeData.status === 'active') {
-      name.append(saveControl(recipeData, user));
-      header.append(ratingPanel(recipeData, user));
-    }
-    if (recipeData.description) {
-      const description = element('p', recipeData.description);
-      description.className = 'recipe-description';
-      content.append(description);
-    }
-
-    if (recipeData.images.length) {
-      const gallery = element('div');
-      gallery.className = 'gallery';
-      recipeData.images.forEach((image, index) => {
-        const tag = element('img');
-        tag.src = imageUrl(image.image_path);
-        tag.alt = recipeData.title + (index ? ` (photo ${index + 1})` : '');
-        tag.loading = index ? 'lazy' : 'eager';
-        tag.decoding = 'async';
-        gallery.append(tag);
-      });
-      media.append(gallery);
-    } else {
-      layout.classList.add('recipe-without-image');
-    }
-
-    const author = element('p', 'By @' + recipeData.username);
-    author.className = 'recipe-author';
-    media.append(author);
-    content.append(recipeSections(recipeData));
-
-    if (recipeData.status === 'active') {
-      root.append(commentsPanel(recipeData, user));
-    }
-
-    if (user && user.id === +recipeData.user_id) {
-      const actions = document.createElement('div');
-      actions.className = 'recipe-actions';
-      const dashboard = element('a', 'My Recipes');
-      dashboard.href = url('/my-recipes');
-      actions.append(dashboard);
-      const remove = document.createElement('button');
-      remove.className = 'danger';
-      remove.textContent = 'Delete recipe';
-      remove.onclick = async () => {
-        if (confirm('Delete this recipe permanently?')) {
-          try {
-            await api(`/recipes/${recipeData.id}`, { method: 'DELETE' });
-            location.href = url('/my-recipes');
-          } catch (error) {
-            alert(error.message);
-          }
+  if (user && user.id === +recipeData.user_id) {
+    const actions = document.createElement('div');
+    actions.className = 'recipe-actions';
+    const dashboard = element('a', 'My Recipes');
+    dashboard.href = url('/my-recipes');
+    actions.append(dashboard);
+    const remove = document.createElement('button');
+    remove.className = 'danger';
+    remove.textContent = 'Delete recipe';
+    remove.onclick = async () => {
+      if (confirm('Delete this recipe permanently?')) {
+        try {
+          await api(`/recipes/${recipeData.id}`, { method: 'DELETE' });
+          location.href = url('/my-recipes');
+        } catch (error) {
+          alert(error.message);
         }
-      };
-      if (recipeData.status !== 'pending_deletion') actions.append(remove);
-      root.append(actions);
-    }
-  } catch (error) {
-    root.append(element('p', error.message));
+      }
+    };
+    if (recipeData.status !== 'pending_deletion') actions.append(remove);
+    root.append(actions);
   }
 }
-
-load();
