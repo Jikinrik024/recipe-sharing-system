@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS cuisines (
 
 CREATE TABLE IF NOT EXISTS recipes (
   id SERIAL PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  deleted_owner_id INTEGER,
   title VARCHAR(150) NOT NULL,
   description TEXT,
   materials TEXT,
@@ -133,6 +134,7 @@ CREATE TABLE IF NOT EXISTS admin_logs (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE INDEX IF NOT EXISTS recipes_deleted_owner_idx ON recipes (deleted_owner_id);
 CREATE INDEX IF NOT EXISTS recipes_status_created_idx ON recipes (status, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_case_insensitive_idx ON users (LOWER(username));
 CREATE INDEX IF NOT EXISTS recipe_ingredients_recipe_idx ON recipe_ingredients (recipe_id);

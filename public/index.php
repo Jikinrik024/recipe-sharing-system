@@ -108,6 +108,7 @@ switch ($path) {
     case '/admin':
     case '/admin/users':     render('admin/users', 'User management', ['admin' => true]); break;
     case '/admin/recipes':   render('admin/recipes', 'Recipe moderation', ['admin' => true]); break;
+    case '/admin/archived-recipes': render('admin/archived-recipes', 'Archived recipes', ['admin' => true]); break;
     case '/admin/reports':   render('admin/reports', 'Content reports', ['admin' => true]); break;
     case '/admin/deletions': render('admin/deletions', 'Removal requests', ['admin' => true]); break;
     default:

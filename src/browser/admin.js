@@ -19,14 +19,20 @@ function adminSuccessMessage(path, values, result) {
   if (path.endsWith('/resolve')) return values.decision === 'remove' ? 'Removal upheld.' : 'Removal dismissed.';
   if (values.action === 'suspend') return 'Account suspended.';
   if (values.action === 'restore') return 'Account access restored.';
+  if (path.endsWith('/clear')) {
+    return result.image_cleanup_failed
+      ? 'Archived recipes cleared. Some uploaded photos could not be deleted.'
+      : 'Archived recipes cleared.';
+  }
   if (values.action === 'delete') {
     const messages = {
       sent: 'Account deleted. The notification email was sent.',
       failed: 'Account deleted. The notification email could not be sent.',
       not_available: 'Account deleted. The user had no verified email address.',
     };
-    const message = messages[result.notification_status];
-    return result.image_cleanup_failed ? message + ' Some uploaded photos could not be deleted.' : message;
+    const count = result.archived_count;
+    const archive = count ? ' ' + count + (count === 1 ? ' recipe archived.' : ' recipes archived.') : '';
+    return messages[result.notification_status] + archive;
   }
   return 'Email verification reset.';
 }
@@ -73,7 +79,8 @@ adminWorkspace.addEventListener('submit', async event => {
       return;
     }
     sessionStorage.setItem(adminFeedbackKey, adminSuccessMessage(path, values, result));
-    location.reload();
+    if (path.endsWith('/clear')) location.assign(url('/admin/archived-recipes'));
+    else location.reload();
   } catch (error) {
     message.textContent = error.message;
     buttons.forEach(control => { control.disabled = false; });

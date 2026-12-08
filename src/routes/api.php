@@ -40,6 +40,7 @@ function handle_api(string $path, string $method, PDO $pdo): void {
     }
     elseif ($method === 'POST' && preg_match('~^users/([1-9][0-9]*)/report$~D', $path, $match)) report_content($pdo, 'user', (int) $match[1]);
     elseif ($method === 'POST' && $path === 'reports/concerns') report_content($pdo, 'concern');
+    elseif ($method === 'POST' && preg_match('~^admin/archived-recipes/([1-9][0-9]*)/clear$~D', $path, $match)) clear_deleted_account_recipes($pdo, (int) $match[1]);
     elseif ($method === 'POST' && preg_match('~^admin/reports/([1-9][0-9]*)/review$~D', $path, $match)) review_content_report($pdo, (int) $match[1]);
     elseif ($path === 'saved' && $method === 'GET') my_saved($pdo);
     elseif (($parts[0] ?? '') === 'admin' && ($parts[1] ?? '') === 'recipes' && ctype_digit($parts[2] ?? '') && ($parts[3] ?? '') === 'approve' && $method === 'POST') approve_recipe($pdo, (int) $parts[2]);
