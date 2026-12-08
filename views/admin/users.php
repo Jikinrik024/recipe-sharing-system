@@ -60,6 +60,8 @@ $results = admin_users_page($pdo, $query['q'], $query['access'], $query['verific
                 <button name="action" value="send-verification">Send verification link</button>
               <?php endif; ?>
             <?php endif; ?>
+            <button name="action" value="delete" class="danger"
+              data-confirm="<?= $verified ? 'Permanently delete this account, its recipes, and its comments? The reason will be emailed to the user.' : 'Permanently delete this account, its recipes, and its comments? No verified email is available for notification.' ?>">Delete account</button>
           </form>
         <?php endif; ?>
       </article>
