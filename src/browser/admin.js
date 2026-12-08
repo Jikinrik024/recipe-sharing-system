@@ -8,6 +8,7 @@ if (adminFeedback) {
 }
 
 function adminSuccessMessage(path, values, result) {
+  if (path.endsWith('/review')) return values.decision === 'delete-comment' ? 'Comment removed and report reviewed.' : 'Report marked reviewed.';
   if (path.endsWith('/approve')) {
     return result.notification_status === 'failed'
       ? 'Recipe published. The notification email could not be sent.'

@@ -27,6 +27,9 @@ $profileUrl = author_url($author['username']);
   <header class="profile-intro">
     <div class="profile-avatar" aria-hidden="true"><?= e(mb_substr($author['username'], 0, 1)) ?></div>
     <h1><?= e($title) ?></h1>
+    <?php if ($user && $user['id'] !== (int) $author['id']): ?>
+      <button type="button" class="report-button" aria-label="Report user" title="Report user" data-report-path="/users/<?= (int) $author['id'] ?>/report"><span aria-hidden="true">&#9872;</span>Report</button>
+    <?php endif; ?>
   </header>
   <section aria-labelledby="public-recipes-heading">
     <h2 id="public-recipes-heading">Published recipes</h2>

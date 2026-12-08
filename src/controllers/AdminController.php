@@ -399,3 +399,45 @@ function owner_respond(PDO $pdo, int $requestId): void {
     }
     json_response(true, null, $choice === 'accept' ? 'Recipe removed' : 'Appeal sent');
 }
+
+function admin_reports_page(PDO $pdo): array {
+    return admin_page($pdo, "SELECT cr.*, r.title, u.username,
+        c.body, c.deleted_at, reported_user.username reported_username FROM content_reports cr
+        JOIN users u ON u.id=cr.reporter_id
+        LEFT JOIN recipes r ON r.id=cr.recipe_id
+        LEFT JOIN users reported_user ON cr.target_type='user' AND reported_user.id=cr.target_id
+        LEFT JOIN recipe_comments c ON cr.target_type='comment' AND c.id=cr.target_id AND c.recipe_id=cr.recipe_id
+        WHERE cr.reviewed_at IS NULL ORDER BY cr.id DESC", []);
+}
+
+function review_content_report(PDO $pdo, int $id): void {
+    $adminId = require_admin();
+    require_csrf();
+    $decision = input()['decision'] ?? '';
+    if (!in_array($decision, ['reviewed', 'delete-comment'], true)) {
+        json_response(false, null, 'Invalid report decision', 422);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT * FROM content_reports WHERE id=? AND reviewed_at IS NULL FOR UPDATE');
+        $stmt->execute([$id]);
+        $report = $stmt->fetch();
+        if (!$report || ($decision === 'delete-comment' && $report['target_type'] !== 'comment')) {
+            $pdo->rollBack();
+            json_response(false, null, 'Report not available for this action', 404);
+        }
+
+        if ($decision === 'delete-comment' && soft_delete_comment($pdo, (int) $report['recipe_id'], (int) $report['target_id'])) {
+            log_admin_action($pdo, $adminId, 'delete_comment', 'comment', (int) $report['target_id'], $report['reason']);
+        }
+
+        $pdo->prepare('UPDATE content_reports SET reviewed_at=CURRENT_TIMESTAMP WHERE id=?')->execute([$id]);
+        log_admin_action($pdo, $adminId, 'review_report', $report['target_type'], (int) ($report['target_id'] ?? $id), $report['reason']);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+    json_response(true, null, 'Report reviewed');
+}

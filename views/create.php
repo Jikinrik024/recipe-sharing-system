@@ -25,9 +25,12 @@ if ($editing && ($recipeStatus === false || !in_array($recipeStatus, EDITABLE_RE
   <div class="container upload-workspace">
   <a class="back-link" href="<?= url('/my-recipes') ?>"><span aria-hidden="true">←</span> Back to profile</a>
   <form id="recipeForm" class="form upload-form" enctype="multipart/form-data" data-recipe-id="<?= $recipeId ?? '' ?>">
+    <div class="recipe-photo-picker">
     <label class="upload-image"><span aria-hidden="true">＋</span> Insert picture
       <input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple>
     </label>
+    <div id="selectedRecipeImages" class="recipe-photo-previews"></div>
+    </div>
     <div class="upload-fields">
     <h1><?= $editing ? 'Edit recipe' : 'Add a recipe' ?></h1>
     <?php if ($editing): ?>
@@ -75,7 +78,7 @@ if ($editing && ($recipeStatus === false || !in_array($recipeStatus, EDITABLE_RE
       </select>
     </label>
     <?php if ($editing): ?>
-      <div id="existingRecipeImages" class="recipe-edit-images"></div>
+      <div id="existingRecipeImages" class="recipe-photo-previews"></div>
     <?php endif; ?>
     <h2>Ingredients</h2>
     <div id="ingredients"></div>

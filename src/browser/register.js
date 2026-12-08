@@ -18,6 +18,7 @@ form.addEventListener('submit', async event => {
     registrationStatus.textContent = result.verification_sent
       ? 'Account created. Check your email to verify your address. You may sign in while you wait.'
       : 'Account created, but the verification message could not be sent. Sign in and retry from Account.';
+    if (result.username_filtered) registrationStatus.textContent += ' Sign in with your assigned username: ' + result.username + '.';
     error.textContent = '';
     form.reset();
   } catch (reason) {

@@ -43,22 +43,64 @@ function addRecipeOptions(select, options) {
   }
 }
 
+const photoInput = recipeForm.elements.namedItem('images');
+const photoPreviews = document.querySelector('#selectedRecipeImages');
+
+const selectedPhotos = new Map();
+const removedImageIds = new Set();
+
+function addPhotoCard(container, file, savedImage) {
+  const card = document.createElement('div');
+  const preview = document.createElement('img');
+  const replace = document.createElement('button');
+  const remove = document.createElement('button');
+  const picker = document.createElement('input');
+  replace.type = remove.type = 'button';
+  replace.textContent = 'Replace';
+  remove.textContent = 'Remove';
+  picker.type = 'file';
+  picker.accept = photoInput.accept;
+  picker.hidden = true;
+
+  function updatePhoto(nextFile) {
+    if (selectedPhotos.has(card)) URL.revokeObjectURL(preview.src);
+    selectedPhotos.set(card, nextFile);
+    preview.src = URL.createObjectURL(nextFile);
+    preview.alt = nextFile.name;
+  }
+
+  if (savedImage) {
+    preview.src = imageUrl(savedImage.image_path);
+    preview.alt = 'Saved recipe photo';
+  } else {
+    updatePhoto(file);
+  }
+  replace.addEventListener('click', () => picker.click());
+  picker.addEventListener('change', () => {
+    if (!picker.files.length) return;
+    updatePhoto(picker.files[0]);
+    if (savedImage) removedImageIds.add(savedImage.id);
+    picker.value = '';
+  });
+  remove.addEventListener('click', () => {
+    if (selectedPhotos.delete(card)) URL.revokeObjectURL(preview.src);
+    if (savedImage) removedImageIds.add(savedImage.id);
+    const nextButton = (card.nextElementSibling || card.previousElementSibling)?.querySelector('button');
+    card.remove();
+    (nextButton || photoInput).focus();
+  });
+  card.append(preview, replace, remove, picker);
+  container.append(card);
+}
+
+photoInput.addEventListener('change', () => {
+  for (const file of photoInput.files) addPhotoCard(photoPreviews, file);
+  photoInput.value = '';
+});
+
 function showRecipeImages(images) {
   const existingImages = document.querySelector('#existingRecipeImages');
-  for (const image of images) {
-    const label = document.createElement('label');
-    const preview = document.createElement('img');
-    preview.src = imageUrl(image.image_path);
-    preview.alt = 'Recipe image';
-    const remove = document.createElement('input');
-    remove.name = 'remove_images[]';
-    remove.type = 'checkbox';
-    remove.value = image.id;
-    const caption = document.createElement('span');
-    caption.append(remove, ' Remove image');
-    label.append(preview, caption);
-    existingImages.append(label);
-  }
+  for (const image of images) addPhotoCard(existingImages, null, image);
 }
 
 async function optimizeRecipeImage(file) {
@@ -136,11 +178,11 @@ recipeForm.addEventListener('submit', async event => {
   recipeFormError.textContent = '';
   try {
     const formData = new FormData(recipeForm);
-    const files = formData.getAll('images').filter(file => file.name);
     formData.delete('images');
     formData.set('ingredients', JSON.stringify(recipeRows(ingredientRows)));
     formData.set('steps', JSON.stringify(recipeRows(stepRows)));
-    for (const file of files) {
+    for (const id of removedImageIds) formData.append('remove_images[]', id);
+    for (const file of [...selectedPhotos.values()]) {
       formData.append('images[]', await optimizeRecipeImage(file));
     }
     const path = recipeId ? '/recipes/' + encodeURIComponent(recipeId) + '/edit' : '/recipes';

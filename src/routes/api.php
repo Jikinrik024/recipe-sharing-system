@@ -33,6 +33,14 @@ function handle_api(string $path, string $method, PDO $pdo): void {
     elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'comments' && !isset($parts[3]) && $method === 'POST') add_comment($pdo, $id);
     elseif (($parts[0] ?? '') === 'recipes' && $id && ($parts[2] ?? '') === 'comments' && $method === 'DELETE'
         && ctype_digit($parts[3] ?? '') && !isset($parts[4])) delete_comment($pdo, $id, (int) $parts[3]);
+    elseif ($method === 'POST' && preg_match('~^recipes/([1-9][0-9]*)(?:/comments/([1-9][0-9]*))?/report$~D', $path, $match)) {
+        $recipeId = (int) $match[1];
+        if (isset($match[2])) report_content($pdo, 'comment', (int) $match[2], $recipeId);
+        else report_content($pdo, 'recipe', $recipeId, $recipeId);
+    }
+    elseif ($method === 'POST' && preg_match('~^users/([1-9][0-9]*)/report$~D', $path, $match)) report_content($pdo, 'user', (int) $match[1]);
+    elseif ($method === 'POST' && $path === 'reports/concerns') report_content($pdo, 'concern');
+    elseif ($method === 'POST' && preg_match('~^admin/reports/([1-9][0-9]*)/review$~D', $path, $match)) review_content_report($pdo, (int) $match[1]);
     elseif ($path === 'saved' && $method === 'GET') my_saved($pdo);
     elseif (($parts[0] ?? '') === 'admin' && ($parts[1] ?? '') === 'recipes' && ctype_digit($parts[2] ?? '') && ($parts[3] ?? '') === 'approve' && $method === 'POST') approve_recipe($pdo, (int) $parts[2]);
     elseif (($parts[0] ?? '') === 'admin' && ($parts[1] ?? '') === 'recipes' && ctype_digit($parts[2] ?? '') && ($parts[3] ?? '') === 'request-removal' && $method === 'POST') request_removal($pdo, (int) $parts[2]);

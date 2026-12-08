@@ -40,6 +40,16 @@ function send_password_reset_email(string $email, string $username, string $toke
     send_app_email($email, 'Reset your Savore password', $html, $text);
 }
 
+function username_needs_filter(string $username): bool {
+    $normalized = strtr(mb_strtolower($username), ['0'=>'o', '1'=>'i', '3'=>'e', '4'=>'a', '5'=>'s', '7'=>'t', '@'=>'a', '$'=>'s']);
+    $normalized = preg_replace('/[^a-z]/', '', $normalized);
+    return preg_match('/fuck|shit|bitch|asshole|putangina|tangina|pakyu|gago|tanga|ulol/', $normalized) === 1;
+}
+
+function fallback_username(int $userId): string {
+    return 'user' . $userId;
+}
+
 function register(PDO $pdo): void {
     $in = input();
     $username = $in['username'] ?? null;
@@ -58,9 +68,15 @@ function register(PDO $pdo): void {
         json_response(false, null, 'Password confirmation does not match', 422);
     }
 
-    $check = $pdo->prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?)');
-    $check->execute([$username]);
-    if ($check->fetch()) json_response(false, null, 'Username already used', 409);
+    if (preg_match('/^user[0-9]+$/iD', $username)) {
+        json_response(false, null, 'Choose a username outside the reserved user-number format', 422);
+    }
+    $filtered = username_needs_filter($username);
+    if (!$filtered) {
+        $check = $pdo->prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?)');
+        $check->execute([$username]);
+        if ($check->fetch()) json_response(false, null, 'Username already used', 409);
+    }
 
     $check = $pdo->prepare('SELECT id FROM users WHERE LOWER(email) = ?');
     $check->execute([$email]);
@@ -71,8 +87,15 @@ function register(PDO $pdo): void {
         $userId = insert_and_get_id(
             $pdo,
             'INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)',
-            [$username, $email, password_hash($password, PASSWORD_DEFAULT)]
+            [$filtered ? 'pending-' . bin2hex(random_bytes(16)) : $username, $email, password_hash($password, PASSWORD_DEFAULT)]
         );
+        if ($filtered) {
+            $username = fallback_username($userId);
+            if (!assign_fallback_username($pdo, $userId, $username)) {
+                $pdo->rollBack();
+                json_response(false, null, 'That default username is already in use. Choose a different username.', 409);
+            }
+        }
         $token = create_email_token($pdo, $userId, 'verify_email');
         $pdo->commit();
     } catch (Throwable $e) {
@@ -91,19 +114,44 @@ function register(PDO $pdo): void {
     $message = $emailSent
         ? 'Account created. Verify your email before submitting recipes.'
         : 'Account created, but the verification email could not be sent. Sign in and retry from Account.';
-    json_response(true, ['verification_sent' => $emailSent], $message, 201);
+    json_response(true, ['verification_sent' => $emailSent, 'username' => $username, 'username_filtered' => $filtered], $message, 201);
+}
+
+function assign_fallback_username(PDO $pdo, int $id, string $username): bool {
+    $check = $pdo->prepare('SELECT id FROM users WHERE LOWER(username)=LOWER(?) AND id<>?');
+    $check->execute([$username, $id]);
+    if ($check->fetchColumn() !== false) return false;
+    $pdo->prepare('UPDATE users SET username=? WHERE id=?')->execute([$username, $id]);
+    return true;
 }
 
 function login(PDO $pdo): void {
     $in = input();
-    $username = trim(is_string($in['username'] ?? null) ? $in['username'] : '');
-    $stmt = $pdo->prepare('SELECT * FROM users WHERE LOWER(username) = LOWER(?)');
-    $stmt->execute([$username]);
-    $user = $stmt->fetch();
-    if (!$user || !password_verify(is_string($in['password'] ?? null) ? $in['password'] : '', $user['password_hash'])) {
-        json_response(false, null, 'Wrong username or password', 401);
+    $value = $in['identifier'] ?? $in['username'] ?? null;
+    $identifier = is_string($value) ? trim($value) : '';
+    $password = is_string($in['password'] ?? null) ? $in['password'] : '';
+    $sql = 'SELECT * FROM users WHERE LOWER(username) = LOWER(?)';
+    $params = [$identifier];
+    $email = normalized_email($identifier);
+    if ($email !== null) {
+        $sql .= ' OR LOWER(email) = ?';
+        $params[] = $email;
     }
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    // Older accounts may have an email-shaped username. Accept only an unambiguous password match.
+    $matches = array_values(array_filter($stmt->fetchAll(), static fn ($account) => password_verify($password, $account['password_hash'])));
+    if (count($matches) !== 1) {
+        json_response(false, null, 'Wrong email, username, or password', 401);
+    }
+    $user = $matches[0];
     if ($user['suspended_at'] !== null) json_response(false, null, 'This account is suspended', 403);
+    $filtered = false;
+    if (username_needs_filter($user['username'])) {
+        $replacement = fallback_username((int) $user['id']);
+        $filtered = assign_fallback_username($pdo, (int) $user['id'], $replacement);
+        if ($filtered) $user['username'] = $replacement;
+    }
     session_regenerate_id(true);
     $_SESSION = [
         'user_id' => (int) $user['id'],
@@ -113,6 +161,7 @@ function login(PDO $pdo): void {
     json_response(true, [
         'id' => (int) $user['id'],
         'username' => $user['username'],
+        'username_filtered' => $filtered,
         'role' => $user['role'],
         'email_verified' => $user['email_verified_at'] !== null,
         'redirectPath' => sign_in_path($user['role']),
@@ -137,6 +186,13 @@ function update_profile(PDO $pdo): void {
         json_response(false, null, 'Enter a username of up to 50 characters', 422);
     }
 
+    $filtered = username_needs_filter($username);
+    if ($filtered) $username = fallback_username($userId);
+    if (preg_match('/^user[0-9]+$/iD', $username) && $username !== fallback_username($userId)
+        && $username !== current_user()['username']) {
+        json_response(false, null, 'Choose a username outside the reserved user-number format', 422);
+    }
+
     $check = $pdo->prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id <> ?');
     $check->execute([$username, $userId]);
     if ($check->fetchColumn() !== false) json_response(false, null, 'Username already used', 409);
@@ -148,7 +204,7 @@ function update_profile(PDO $pdo): void {
         }
         throw $e;
     }
-    json_response(true, ['username' => $username], 'Profile updated');
+    json_response(true, ['username' => $username, 'username_filtered' => $filtered], 'Profile updated');
 }
 
 function update_account_email(PDO $pdo): void {

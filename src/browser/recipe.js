@@ -60,6 +60,7 @@ function ratingPanel(recipe, user) {
 
   updateRating();
   panel.append(controls, summary);
+  if (user) panel.append(reportButton('Report recipe', '/recipes/' + recipe.id + '/report'));
   return panel;
 }
 
@@ -135,6 +136,19 @@ function initializeRecipeTabs() {
 
 }
 
+function reportButton(label, path) {
+  const button = element('button');
+  const flag = element('span', '⚐');
+  flag.setAttribute('aria-hidden', 'true');
+  button.append(flag, 'Report');
+  button.type = 'button';
+  button.className = 'report-button';
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.dataset.reportPath = path;
+  return button;
+}
+
 function commentsPanel(recipe, user) {
   const panel = element('section');
   panel.className = 'comments';
@@ -146,6 +160,43 @@ function commentsPanel(recipe, user) {
   const commentsPath = `/recipes/${recipe.id}/comments`;
   let count = recipe.comments.filter(comment => !comment.deleted_at).length;
   let replyTo = null;
+  let openCommentMenu = null;
+
+  function closeCommentMenu() {
+    if (openCommentMenu) openCommentMenu.open = false;
+    openCommentMenu = null;
+  }
+
+  if (user) {
+    document.addEventListener('click', event => {
+      if (openCommentMenu && !openCommentMenu.contains(event.target)) closeCommentMenu();
+    });
+    panel.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !openCommentMenu) return;
+      event.preventDefault();
+      const toggle = openCommentMenu.querySelector('summary');
+      closeCommentMenu();
+      toggle.focus();
+    });
+  }
+
+  function commentMenu(commentId) {
+    const menu = element('details');
+    menu.className = 'comment-menu';
+    const toggle = element('summary', '⋮');
+    toggle.setAttribute('aria-label', 'Comment options');
+    const report = reportButton('Report comment', commentsPath + '/' + commentId + '/report');
+    menu.append(toggle, report);
+    menu.addEventListener('toggle', () => {
+      if (menu.open) {
+        if (openCommentMenu !== menu) closeCommentMenu();
+        openCommentMenu = menu;
+      } else if (openCommentMenu === menu) {
+        openCommentMenu = null;
+      }
+    });
+    return menu;
+  }
 
   function updateCount() {
     heading.textContent = `Comments (${count})`;
@@ -215,6 +266,8 @@ function commentsPanel(recipe, user) {
       content.append(meta, body);
 
       if (user) {
+        content.classList.add('comment-content');
+        content.prepend(commentMenu(comment.id));
         const actions = element('div');
         actions.className = 'comment-actions';
         if (canReply(comment)) {

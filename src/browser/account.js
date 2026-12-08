@@ -8,7 +8,9 @@ profileForm.addEventListener('submit', async event => {
     username.value = result.username;
     document.querySelector('#profileUsername').textContent = result.username;
     profileMessage.className = 'success';
-    profileMessage.textContent = 'Profile updated.';
+    profileMessage.textContent = result.username_filtered
+      ? 'Your username was changed to ' + result.username + '. Use it next time you sign in.'
+      : 'Profile updated.';
   } catch (reason) {
     profileMessage.className = 'error';
     profileMessage.textContent = reason.message;
