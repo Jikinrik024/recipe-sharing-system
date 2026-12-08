@@ -6,5 +6,10 @@
   },
   "devDependencies": {
     "javascript-obfuscator": "5.4.3"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "^4.6.6"
+    }
   }
 }

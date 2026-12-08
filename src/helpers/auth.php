@@ -19,5 +19,5 @@ function csrf_token(): string {
 function require_csrf(): void {
     $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
     // 403 is a standard HTTP status code; 419 is non-standard and Apache converts it to a 500 response.
-    if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) json_response(false, null, 'Invalid CSRF token', 403);
+    if ($token === '' || !hash_equals($_SESSION['csrf_token'] ?? '', $token)) json_response(false, null, 'Invalid CSRF token', 403);
 }

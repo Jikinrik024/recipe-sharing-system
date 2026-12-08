@@ -23,6 +23,8 @@ $isApi = $path === '/api' || str_starts_with($path, '/api/');
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: frame-ancestors 'none'");
+header('X-Frame-Options: DENY');
 $bufferLevel = ob_get_level();
 ob_start();
 set_exception_handler(static function (Throwable $error) use ($isApi, $bufferLevel): void {
