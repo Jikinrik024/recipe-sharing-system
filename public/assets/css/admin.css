@@ -79,6 +79,14 @@
   margin-top: 8px;
 }
 
+.moderation-card .recipe-actions {
+  margin-top: 8px;
+}
+
+.moderation-card .recipe-actions > button {
+  margin-top: 0;
+}
+
 .review-reminder {
   margin: 0 0 1rem;
 }
