@@ -42,11 +42,20 @@ function admin_users_page(PDO $pdo, string $search, string $access, string $veri
 function manage_admin_user(PDO $pdo, int $userId): void {
     $adminId = require_admin();
     require_csrf();
-    $action = input()['action'] ?? '';
-    if (!in_array($action, ['suspend', 'restore', 'send-verification', 'reset-verification'], true)) {
+    $data = input();
+    $action = $data['action'] ?? '';
+    if (!in_array($action, ['suspend', 'restore', 'send-verification', 'reset-verification', 'delete'], true)) {
         json_response(false, null, 'Choose an account action', 422);
     }
     if ($action === 'send-verification') issue_account_verification($pdo, $userId, null, $adminId);
+
+    if ($action === 'delete') {
+        $reason = is_string($data['reason'] ?? null) ? trim($data['reason']) : '';
+        if ($reason === '' || mb_strlen($reason) > 500 || str_contains($reason, "\0")) {
+            json_response(false, null, 'Enter a deletion reason of 1 to 500 characters', 422);
+        }
+        delete_managed_user($pdo, $adminId, $userId, $reason);
+    }
 
     $pdo->beginTransaction();
     try {
@@ -82,6 +91,57 @@ function manage_admin_user(PDO $pdo, int $userId): void {
         'suspended' => $suspended,
         'email_verified' => $action !== 'reset-verification' && $user['email_verified_at'] !== null,
     ]);
+}
+
+function delete_managed_user(PDO $pdo, int $adminId, int $userId, string $reason): void {
+    $pdo->beginTransaction();
+    try {
+        $lookup = $pdo->prepare('SELECT role, email, email_verified_at FROM users WHERE id=? FOR UPDATE');
+        $lookup->execute([$userId]);
+        $user = $lookup->fetch();
+        if (!$user || $user['role'] === 'admin') {
+            $pdo->rollBack();
+            if (!$user) json_response(false, null, 'Account not found', 404);
+            json_response(false, null, 'Administrator accounts are protected', 403);
+        }
+
+        $images = $pdo->prepare('SELECT i.image_path FROM recipe_images i
+            JOIN recipes r ON r.id=i.recipe_id WHERE r.user_id=?
+            UNION
+            SELECT s.image_path FROM recipe_steps s
+            JOIN recipes r ON r.id=s.recipe_id WHERE r.user_id=? AND s.image_path IS NOT NULL');
+        $images->execute([$userId, $userId]);
+        $paths = $images->fetchAll(PDO::FETCH_COLUMN);
+        $pdo->prepare('DELETE FROM users WHERE id=?')->execute([$userId]);
+        log_admin_action($pdo, $adminId, 'delete_user', 'user', $userId, $reason);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+
+    $notificationStatus = 'not_available';
+    if (!empty($user['email']) && $user['email_verified_at'] !== null) {
+        $notificationStatus = 'failed';
+        try {
+            send_app_email(
+                $user['email'],
+                'Your Savore account was deleted',
+                '<p>Your Savore account was permanently deleted.</p><p>Reason: '
+                    . nl2br(htmlspecialchars($reason, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')) . '</p>',
+                "Your Savore account was permanently deleted.\n\nReason: {$reason}"
+            );
+            $notificationStatus = 'sent';
+        } catch (Throwable $error) {
+            error_log('Account deletion email failed for user ' . $userId . ': ' . $error->getMessage());
+        }
+    }
+
+    $cleanupFailed = false;
+    foreach ($paths as $path) {
+        if (!delete_image_file($path)) $cleanupFailed = true;
+    }
+    json_response(true, ['notification_status' => $notificationStatus, 'image_cleanup_failed' => $cleanupFailed]);
 }
 
 const RECIPE_REVIEW_HOURS = 24;

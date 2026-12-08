@@ -19,6 +19,15 @@ function adminSuccessMessage(path, values, result) {
   if (path.endsWith('/resolve')) return values.decision === 'remove' ? 'Removal upheld.' : 'Removal dismissed.';
   if (values.action === 'suspend') return 'Account suspended.';
   if (values.action === 'restore') return 'Account access restored.';
+  if (values.action === 'delete') {
+    const messages = {
+      sent: 'Account deleted. The notification email was sent.',
+      failed: 'Account deleted. The notification email could not be sent.',
+      not_available: 'Account deleted. The user had no verified email address.',
+    };
+    const message = messages[result.notification_status];
+    return result.image_cleanup_failed ? message + ' Some uploaded photos could not be deleted.' : message;
+  }
   return 'Email verification reset.';
 }
 
@@ -27,10 +36,20 @@ adminWorkspace.addEventListener('submit', async event => {
   if (!form.matches('form[data-admin-path]')) return;
   event.preventDefault();
   const button = event.submitter || form.querySelector('button');
-  if (button.disabled || (button.dataset.confirm && !confirm(button.dataset.confirm))) return;
+  if (button.disabled) return;
 
   const values = Object.fromEntries(new FormData(form));
   if (button.name) values[button.name] = button.value;
+  if (values.action === 'delete') {
+    const reason = prompt('Enter the reason for deleting this account (1 to 500 characters).');
+    if (reason === null) return;
+    values.reason = reason.trim();
+    if (!values.reason || [...values.reason].length > 500) {
+      adminNotice.textContent = 'Enter a deletion reason of 1 to 500 characters.';
+      return;
+    }
+  }
+  if (button.dataset.confirm && !confirm(button.dataset.confirm)) return;
   let message = form.querySelector('[data-admin-error]');
   if (!message) {
     message = document.createElement('p');

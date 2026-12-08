@@ -31,14 +31,11 @@ function save_image(array $file, int $userId, int $recipeId): string {
     return $relative . '/' . $filename;
 }
 
-function delete_image_file(string $imagePath): void {
-    if (str_starts_with($imagePath, 'https://')) {
-        delete_supabase_image($imagePath);
-        return;
-    }
-    if (!str_starts_with($imagePath, 'uploads/')) return;
+function delete_image_file(string $imagePath): bool {
+    if (str_starts_with($imagePath, 'https://')) return delete_supabase_image($imagePath);
+    if (!str_starts_with($imagePath, 'uploads/')) return true;
     $fullPath = __DIR__ . '/../../public/' . $imagePath;
-    if (is_file($fullPath)) unlink($fullPath);
+    return !is_file($fullPath) || unlink($fullPath) || !is_file($fullPath);
 }
 
 function supabase_storage_config(): ?array {
@@ -86,7 +83,7 @@ function supabase_storage_request(array $storage, string $method, string $url, s
     }
 }
 
-function delete_supabase_image(string $imageUrl): void {
+function delete_supabase_image(string $imageUrl): bool {
     try {
         $storage = supabase_storage_config();
         if ($storage === null) throw new RuntimeException('Supabase Storage is not configured');
@@ -114,7 +111,9 @@ function delete_supabase_image(string $imageUrl): void {
             json_encode(['prefixes' => [$objectPath]], JSON_THROW_ON_ERROR),
             'application/json'
         );
+        return true;
     } catch (Throwable $exception) {
         error_log('Could not delete Supabase recipe image: ' . $exception->getMessage());
+        return false;
     }
 }
