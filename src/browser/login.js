@@ -1,6 +1,6 @@
 const form = document.querySelector('#form');
 const error = document.querySelector('#error');
-const username = document.querySelector('#username');
+const identifier = document.querySelector('#identifier');
 const password = document.querySelector('#password');
 const submit = form.querySelector('button[type="submit"]');
 
@@ -11,9 +11,10 @@ form.addEventListener('submit', async event => {
   error.textContent = '';
   try {
     const account = await postJSON('/auth/login', {
-      username: username.value,
+      identifier: identifier.value,
       password: password.value,
     });
+    if (account.username_filtered) alert('Your username was changed to ' + account.username + '. Use it next time you sign in.');
     location.replace(url(account.redirectPath));
   } catch (reason) {
     error.textContent = reason.message;

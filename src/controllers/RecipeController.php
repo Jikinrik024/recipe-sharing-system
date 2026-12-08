@@ -449,21 +449,58 @@ function add_comment(PDO $pdo, int $id): void {
     json_response(true, $comment, 'Comment added', 201);
 }
 
+function report_content(PDO $pdo, string $type, ?int $targetId = null, ?int $recipeId = null): void {
+    $reporterId = require_login();
+    require_csrf();
+    $value = input()['reason'] ?? null;
+    $reason = is_string($value) ? trim($value) : '';
+    if ($reason === '' || mb_strlen($reason) > 500 || str_contains($reason, "\0")) {
+        json_response(false, null, 'Enter a report reason of up to 500 characters', 422);
+    }
+
+    if ($recipeId !== null) assert_active_recipe($pdo, $recipeId);
+    if ($type === 'comment') {
+        $comment = $pdo->prepare('SELECT id FROM recipe_comments WHERE recipe_id=? AND id=? AND deleted_at IS NULL');
+        $comment->execute([$recipeId, $targetId]);
+        if (!$comment->fetchColumn()) json_response(false, null, 'Comment not found', 404);
+    }
+    if ($type === 'user') {
+        if ($targetId === $reporterId) json_response(false, null, 'Use Report a concern for help with your own account', 422);
+        $user = $pdo->prepare('SELECT id FROM users WHERE id=?');
+        $user->execute([$targetId]);
+        if (!$user->fetchColumn()) json_response(false, null, 'User not found', 404);
+    }
+
+    $sql = 'INSERT INTO content_reports (recipe_id, reporter_id, target_type, target_id, reason) VALUES (?,?,?,?,?)';
+    $sql .= $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql'
+        ? ' ON CONFLICT (reporter_id, target_type, target_id) DO NOTHING'
+        : ' ON DUPLICATE KEY UPDATE id=content_reports.id';
+    $pdo->prepare($sql)->execute([$recipeId, $reporterId, $type, $targetId, $reason]);
+    json_response(true, null, 'Report received');
+}
+
 function delete_comment(PDO $pdo, int $recipeId, int $commentId): void {
     $userId = require_login();
     require_csrf();
     assert_active_recipe($pdo, $recipeId);
+    $ownerId = ($_SESSION['role'] ?? '') === 'admin' ? null : $userId;
+    if (!soft_delete_comment($pdo, $recipeId, $commentId, $ownerId)) {
+        json_response(false, null, 'Comment not found', 404);
+    }
+    json_response(true, null, 'Comment deleted');
+}
+
+function soft_delete_comment(PDO $pdo, int $recipeId, int $commentId, ?int $ownerId = null): bool {
     $sql = "UPDATE recipe_comments SET body='', deleted_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP
             WHERE id=? AND recipe_id=? AND deleted_at IS NULL";
     $params = [$commentId, $recipeId];
-    if (($_SESSION['role'] ?? '') !== 'admin') {
+    if ($ownerId !== null) {
         $sql .= ' AND user_id=?';
-        $params[] = $userId;
+        $params[] = $ownerId;
     }
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
-    if (!$stmt->rowCount()) json_response(false, null, 'Comment not found', 404);
-    json_response(true, null, 'Comment deleted');
+    return $stmt->rowCount() > 0;
 }
 
 function delete_recipe(PDO $pdo, int $id): void {

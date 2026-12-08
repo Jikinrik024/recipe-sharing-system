@@ -4,7 +4,7 @@ $overdueReviews = (int) $reviewReminders['overdue'];
 $dueSoonReviews = (int) $reviewReminders['due_soon'];
 ?>
 <nav class="section-links admin-navigation" aria-label="Admin navigation">
-  <?php foreach (['users' => 'Users and verification', 'recipes' => 'Recipe moderation', 'deletions' => 'Removal requests'] as $section => $label): ?>
+  <?php foreach (['users' => 'Users and verification', 'recipes' => 'Recipe moderation', 'deletions' => 'Removal requests', 'reports' => 'Content reports'] as $section => $label): ?>
     <a href="<?= url('/admin/' . $section) ?>" <?= $adminSection === $section ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
   <?php endforeach; ?>
 </nav>

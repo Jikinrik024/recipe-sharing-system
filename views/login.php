@@ -6,7 +6,7 @@
     </div>
     <form id="form" class="form auth-panel">
       <p id="error" class="error" role="alert"></p>
-      <label>Username<input id="username" autocomplete="username" placeholder="Enter your username" required></label>
+      <label>Email or username<input id="identifier" name="identifier" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label>Password<input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
       <a class="auth-forgot" href="<?= url('/forgot-password') ?>">Forgot password?</a>
       <button type="submit">Sign In</button>

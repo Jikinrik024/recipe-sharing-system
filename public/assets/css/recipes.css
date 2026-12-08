@@ -259,6 +259,49 @@
   font-style: italic;
 }
 
+.comment-content {
+  position: relative;
+}
+
+.comment-content > .meta,
+.comment-content > .comment-body {
+  padding-inline-end: 44px;
+}
+
+.comment-menu {
+  position: absolute;
+  inset-block-start: -.5rem;
+  inset-inline-end: 0;
+}
+
+.comment-menu summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 1.4rem;
+  list-style: none;
+}
+
+.comment-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.comment-menu summary:hover,
+.comment-menu[open] summary {
+  background: var(--brand-soft);
+}
+
+.comment-menu .report-button {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 0;
+  box-shadow: 0 4px 14px #28211c26;
+}
+
 .comment-actions {
   display: flex;
   flex-wrap: wrap;
