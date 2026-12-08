@@ -105,13 +105,9 @@ function delete_managed_user(PDO $pdo, int $adminId, int $userId, string $reason
             json_response(false, null, 'Administrator accounts are protected', 403);
         }
 
-        $images = $pdo->prepare('SELECT i.image_path FROM recipe_images i
-            JOIN recipes r ON r.id=i.recipe_id WHERE r.user_id=?
-            UNION
-            SELECT s.image_path FROM recipe_steps s
-            JOIN recipes r ON r.id=s.recipe_id WHERE r.user_id=? AND s.image_path IS NOT NULL');
-        $images->execute([$userId, $userId]);
-        $paths = $images->fetchAll(PDO::FETCH_COLUMN);
+        $archive = $pdo->prepare("UPDATE recipes SET user_id=NULL, deleted_owner_id=?, status='hidden' WHERE user_id=?");
+        $archive->execute([$userId, $userId]);
+        $archivedCount = $archive->rowCount();
         $pdo->prepare('DELETE FROM users WHERE id=?')->execute([$userId]);
         log_admin_action($pdo, $adminId, 'delete_user', 'user', $userId, $reason);
         $pdo->commit();
@@ -137,11 +133,49 @@ function delete_managed_user(PDO $pdo, int $adminId, int $userId, string $reason
         }
     }
 
+    json_response(true, ['notification_status' => $notificationStatus, 'archived_count' => $archivedCount]);
+}
+
+function admin_archived_recipes_page(PDO $pdo, ?int $ownerId): array {
+    if ($ownerId !== null) {
+        return admin_page($pdo, 'SELECT id, title FROM recipes WHERE deleted_owner_id=? ORDER BY id DESC', [$ownerId]);
+    }
+    return admin_page($pdo, 'SELECT deleted_owner_id, COUNT(*) recipe_count FROM recipes
+        WHERE deleted_owner_id IS NOT NULL GROUP BY deleted_owner_id ORDER BY deleted_owner_id DESC', []);
+}
+
+function clear_deleted_account_recipes(PDO $pdo, int $ownerId): void {
+    $adminId = require_admin();
+    require_csrf();
+    $pdo->beginTransaction();
+    try {
+        $lock = $pdo->prepare('SELECT id FROM recipes WHERE deleted_owner_id=? AND user_id IS NULL ORDER BY id FOR UPDATE');
+        $lock->execute([$ownerId]);
+        if (!$lock->fetchAll(PDO::FETCH_COLUMN)) {
+            $pdo->rollBack();
+            json_response(false, null, 'No archived recipes found', 404);
+        }
+        $images = $pdo->prepare('SELECT i.image_path FROM recipe_images i
+            JOIN recipes r ON r.id=i.recipe_id WHERE r.deleted_owner_id=? AND r.user_id IS NULL
+            UNION
+            SELECT s.image_path FROM recipe_steps s
+            JOIN recipes r ON r.id=s.recipe_id WHERE r.deleted_owner_id=? AND r.user_id IS NULL AND s.image_path IS NOT NULL');
+        $images->execute([$ownerId, $ownerId]);
+        $paths = $images->fetchAll(PDO::FETCH_COLUMN);
+        $delete = $pdo->prepare('DELETE FROM recipes WHERE deleted_owner_id=? AND user_id IS NULL');
+        $delete->execute([$ownerId]);
+        log_admin_action($pdo, $adminId, 'clear_deleted_account_recipes', 'user', $ownerId, 'Cleared archived recipes');
+        $pdo->commit();
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+
     $cleanupFailed = false;
     foreach ($paths as $path) {
         if (!delete_image_file($path)) $cleanupFailed = true;
     }
-    json_response(true, ['notification_status' => $notificationStatus, 'image_cleanup_failed' => $cleanupFailed]);
+    json_response(true, ['image_cleanup_failed' => $cleanupFailed]);
 }
 
 const RECIPE_REVIEW_HOURS = 24;
@@ -325,7 +359,7 @@ function request_removal(PDO $pdo, int $recipeId): void {
     $reason = $options[$code] . ($detail !== '' ? ': ' . $detail : '');
     $pdo->beginTransaction();
     try {
-        $lookup = $pdo->prepare('SELECT status FROM recipes WHERE id=? FOR UPDATE');
+        $lookup = $pdo->prepare('SELECT status FROM recipes WHERE id=? AND user_id IS NOT NULL FOR UPDATE');
         $lookup->execute([$recipeId]);
         $previous = $lookup->fetchColumn();
         if ($previous !== 'active' && $previous !== 'hidden') {

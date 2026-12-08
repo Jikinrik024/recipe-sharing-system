@@ -50,7 +50,11 @@ if ($recipe) {
                 <?php endforeach ?>
               </div>
             <?php endif ?>
-            <p class="recipe-author">By <a class="author-link" href="<?= e(author_url($recipe['username'])) ?>">@<?= e($recipe['username']) ?></a></p>
+            <?php if ($recipe['deleted_owner_id'] !== null): ?>
+              <p class="recipe-author">Archived from deleted account #<?= (int) $recipe['deleted_owner_id'] ?></p>
+            <?php else: ?>
+              <p class="recipe-author">By <a class="author-link" href="<?= e(author_url($recipe['username'])) ?>">@<?= e($recipe['username']) ?></a></p>
+            <?php endif; ?>
           </div>
           <div>
             <div class="recipe-heading">
