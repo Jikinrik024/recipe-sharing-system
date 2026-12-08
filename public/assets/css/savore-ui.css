@@ -896,6 +896,32 @@ body {
   border-radius: 12px;
   background: #e2dfdb;
 }
+.recipe-photo-picker,
+.recipe-photo-picker input {
+  min-width: 0;
+  max-width: 100%;
+}
+.recipe-photo-previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  gap: 8px;
+}
+.recipe-photo-previews > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 4px;
+}
+.recipe-photo-previews input[hidden] {
+  display: none;
+}
+.recipe-photo-previews img {
+  margin-top: 8px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  border-radius: 8px;
+}
 .upload-image span {
   font-size: 3rem;
   color: var(--muted);
