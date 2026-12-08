@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS account_email_tokens (
   id BIGSERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   purpose VARCHAR(24) NOT NULL CHECK (purpose IN ('verify_email', 'password_reset')),
+  target_email VARCHAR(100) NULL,
   token_hash CHAR(64) NOT NULL UNIQUE,
   expires_at BIGINT NOT NULL,
   created_at BIGINT NOT NULL,
@@ -166,13 +167,7 @@ CREATE TRIGGER recipe_comments_update_updated_at
   BEFORE UPDATE ON recipe_comments
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
-INSERT INTO users (username, password_hash, role)
-VALUES ('admin_jikpogi', '$2y$10$/URwFNlwh576blri1.hgz.GPRc59q6mQDkMtcM9AFUZsYX4rSG27S', 'admin')
-ON CONFLICT (username) DO NOTHING;
 
-INSERT INTO users (username, password_hash, role)
-VALUES ('admin_savore', '$2y$10$amU1w3A5pV44jp6My6StK.cp4xXm95C9iWEka2tTQl3oHOj6MUrCa', 'admin')
-ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO categories (name)
 VALUES ('Breakfast'), ('Lunch'), ('Dinner'), ('Dessert'), ('Snack'), ('Appetizer'), ('Main Dish'), ('Side Dish'), ('Drink')
@@ -210,3 +205,10 @@ CREATE TABLE IF NOT EXISTS content_reports (
 );
 CREATE INDEX IF NOT EXISTS content_reports_queue_idx ON content_reports (reviewed_at, id);
 ALTER TABLE content_reports ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS login_attempt_windows (
+    bucket CHAR(64) PRIMARY KEY,
+    window_id BIGINT NOT NULL,
+    attempts INTEGER NOT NULL
+);
+ALTER TABLE login_attempt_windows ENABLE ROW LEVEL SECURITY;

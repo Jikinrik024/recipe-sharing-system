@@ -28,6 +28,7 @@
       <p id="status" class="success" role="status"></p>
       <form id="emailForm">
         <label>Email address<input name="email" type="email" maxlength="100" autocomplete="email" value="<?= e($user['email'] ?? '') ?>" required></label>
+        <label>Current password<input name="password" type="password" autocomplete="current-password" required></label>
         <button>Save email and send verification</button>
       </form>
       <button id="resend" type="button" <?= empty($user['email']) || $user['email_verified_at'] !== null ? 'hidden' : '' ?>>Resend verification email</button>

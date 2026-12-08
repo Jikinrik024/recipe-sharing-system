@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS account_email_tokens (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
   purpose VARCHAR(24) NOT NULL,
+  target_email VARCHAR(100) NULL,
   token_hash CHAR(64) NOT NULL UNIQUE,
   expires_at BIGINT NOT NULL,
   created_at BIGINT NOT NULL,
@@ -95,10 +96,6 @@ CREATE TABLE IF NOT EXISTS admin_logs (
   target_type VARCHAR(30), target_id INT, reason VARCHAR(500), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (admin_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
-INSERT IGNORE INTO users (username, password_hash, role)
-VALUES ('admin_jikpogi', '$2y$10$/URwFNlwh576blri1.hgz.GPRc59q6mQDkMtcM9AFUZsYX4rSG27S', 'admin');
-INSERT IGNORE INTO users (username, password_hash, role)
-VALUES ('admin_savore', '$2y$10$amU1w3A5pV44jp6My6StK.cp4xXm95C9iWEka2tTQl3oHOj6MUrCa', 'admin');
 INSERT IGNORE INTO categories (name) VALUES ('Breakfast'),('Lunch'),('Dinner'),('Dessert'),('Snack'),('Appetizer'),('Main Dish'),('Side Dish'), ('Drink');
 INSERT IGNORE INTO cuisines (name) VALUES ('Filipino'),('Japanese'),('Italian'),('American'),('Korean');
 
@@ -116,3 +113,9 @@ CREATE TABLE IF NOT EXISTS content_reports (
     FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
     FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS login_attempt_windows (
+    bucket CHAR(64) PRIMARY KEY,
+    window_id BIGINT NOT NULL,
+    attempts INTEGER NOT NULL
+);
