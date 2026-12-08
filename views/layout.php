@@ -54,7 +54,7 @@ $stylesheets[] = 'savore-ui';
           <?php foreach ($accountLinks as $page => [$path, $label]): ?>
             <li><a href="<?= url($path) ?>" <?= $page === $activeAccountPage ? 'aria-current="page"' : '' ?>><?= e($label) ?></a></li>
           <?php endforeach; ?>
-          <li><button type="button" class="report-button" aria-label="Report a concern" title="Report a concern" data-report-path="/reports/concerns"><span aria-hidden="true">&#9872;</span>Report</button></li>
+          <li><button type="button" class="account-menu-action" aria-label="Report a concern" data-report-path="/reports/concerns">Report</button></li>
           <li><button type="button" id="logout">Log out</button></li>
         </ul>
       </details>

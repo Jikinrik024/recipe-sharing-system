@@ -119,12 +119,24 @@
   animation: account-menu-enter 180ms ease-out;
 }
 
-.account-menu-links a {
+.account-menu-links a,
+.account-menu-links .account-menu-action {
   display: block;
   padding: 10px 12px;
   border-radius: 8px;
 }
 
+.account-menu-links .account-menu-action {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-weight: inherit;
+  text-align: start;
+}
+
+.account-menu-links .account-menu-action:hover,
+.account-menu-links .account-menu-action:focus-visible,
 .account-menu-links a:hover,
 .account-menu-links a:focus-visible,
 .account-menu-links a[aria-current="page"] {
