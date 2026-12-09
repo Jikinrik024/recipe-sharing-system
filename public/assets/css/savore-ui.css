@@ -20,7 +20,6 @@
   --surface: #f8f8f8;
   --ink: #23211f;
   --muted: #55504b;
-  --brand-accent: #ff9630;
   --brand-soft: #ffeddc;
   --line: #d7d3cf;
   --control-line: #a39b94;
@@ -222,7 +221,25 @@ body {
   font-size: 1.2rem;
 }
 .landing .button:hover, .directory-intro .button:hover {
-  background: #ffc180;
+  background: var(--brand-hover);
+}
+
+body:has(.dish-directory),
+body:has(.dish-directory) .site-header,
+body:has(.dish-directory) .nav-links .sign-in,
+.dish-directory {
+  background: var(--paper);
+}
+
+body:has(.dish-directory) .nav-links .sign-in {
+  border: 1px solid var(--brand-accent);
+}
+
+.dish-directory {
+  --directory-panel-orange: #ff922d;
+  --directory-action-orange: #e46e00;
+  color: var(--brand-accent);
+  --shadow: 0 8px 16px rgb(255 150 48 / 20%);
 }
 
 .directory-intro {
@@ -236,11 +253,22 @@ body {
   color: var(--brand);
   font-size: clamp(2rem, 5.3vw, 3.75rem);
 }
-.directory-dish:nth-child(even), .about-features {
+.directory-dish {
+  background: var(--paper);
+  color: var(--directory-action-orange);
+}
+
+.directory-dish:nth-child(even) {
+  background: var(--directory-panel-orange);
+  color: var(--on-brand-accent);
+}
+
+.about-features {
   background: var(--brand-accent);
   color: var(--on-brand-accent);
 }
-.directory-dish:nth-child(odd), .about-story {
+
+.about-story {
   color: var(--brand);
 }
 .directory-dish-content, .about-story {
@@ -269,10 +297,17 @@ body {
 }
 .directory-dish .button {
   border-radius: 40px;
+  background: var(--directory-action-orange);
+  color: var(--on-brand-accent);
 }
+
 .directory-dish:nth-child(even) .button {
-  background: #fff;
-  color: var(--brand);
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.directory-dish .button:hover {
+  box-shadow: var(--shadow);
 }
 .about-banner {
   color: #fff;
@@ -330,6 +365,12 @@ body {
 .section-slider-links a:hover,
 .section-slider-links a[aria-current] {
   background: var(--brand-soft);
+}
+
+.dish-directory .section-slider-links a:hover,
+.dish-directory .section-slider-links a[aria-current] {
+  background: var(--brand-accent);
+  color: var(--on-brand-accent);
 }
 
 .section-slider-ready .section-slider-nav .carousel-button:not([hidden]) {
@@ -403,7 +444,7 @@ body {
   box-shadow: var(--shadow);
 }
 .auth-panel > button:not(:disabled):hover {
-  background: #ffc180;
+  background: var(--brand-hover);
 }
 .auth-panel > p:last-child {
   text-align: center;
@@ -522,7 +563,7 @@ body {
   grid-area: playback;
   justify-self: center;
   border-color: var(--line);
-  background: var(--surface);
+  background: var(--paper);
   color: var(--brand);
 }
 
@@ -655,6 +696,10 @@ body {
 }
 .card-save[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--brand-accent);
+}
+
+.recipe-page {
+  --brand: #a64b00;
 }
 
 .recipe-detail {

@@ -202,7 +202,7 @@ main:not(.container) > .form {
   padding: .45rem .75rem;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--paper);
   color: var(--brand);
 }
 
