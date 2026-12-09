@@ -5,9 +5,10 @@
   --surface: #fffaf6;
   --ink: #2e211b;
   --muted: #6b5448;
-  --brand: #a44109;
-  --brand-hover: #803005;
+  --brand: #b34e00;
+  --brand-hover: #ffc180;
   --brand-accent: #ed7203;
+  --on-brand-accent: #fff;
   --brand-soft: #ffe9d6;
   --line: #ead6c7;
   --control-line: #aa8b77;
@@ -62,8 +63,8 @@ button {
   justify-content: center;
   border: 1px solid transparent;
   border-radius: 10px;
-  background: var(--brand);
-  color: var(--paper);
+  background: var(--brand-accent);
+  color: var(--on-brand-accent);
   padding: 9px 15px;
   font: inherit;
   font-weight: 700;
