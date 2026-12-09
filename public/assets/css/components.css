@@ -108,9 +108,9 @@
 
 .home-links a:first-child,
 .admin-navigation a[aria-current="page"] {
-  border-color: var(--brand);
-  background: var(--brand);
-  color: var(--paper);
+  border-color: var(--brand-accent);
+  background: var(--brand-accent);
+  color: var(--on-brand-accent);
 }
 
 .home-links a:first-child:hover {
@@ -203,7 +203,7 @@ main:not(.container) > .form {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
-  color: var(--ink);
+  color: var(--brand);
 }
 
 .report-button:not(:disabled):hover {
@@ -222,6 +222,7 @@ main:not(.container) > .form {
 .danger {
   margin-top: 24px;
   background: var(--danger);
+  color: var(--paper);
 }
 
 .danger:not(:disabled):hover {

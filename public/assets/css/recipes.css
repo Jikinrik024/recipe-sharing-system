@@ -161,7 +161,7 @@
 }
 
 .rating {
-  color: #794109;
+  color: var(--brand);
   font-weight: bold;
 }
 

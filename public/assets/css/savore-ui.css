@@ -20,10 +20,7 @@
   --surface: #f8f8f8;
   --ink: #23211f;
   --muted: #55504b;
-  --brand: #a64b00;
-  --brand-hover: #813800;
   --brand-accent: #ff9630;
-  --on-brand-accent: #fff;
   --brand-soft: #ffeddc;
   --line: #d7d3cf;
   --control-line: #a39b94;
@@ -225,7 +222,7 @@ body {
   font-size: 1.2rem;
 }
 .landing .button:hover, .directory-intro .button:hover {
-  background: var(--brand);
+  background: #ffc180;
 }
 
 .directory-intro {
@@ -241,7 +238,7 @@ body {
 }
 .directory-dish:nth-child(even), .about-features {
   background: var(--brand-accent);
-  color: #301a0a;
+  color: var(--on-brand-accent);
 }
 .directory-dish:nth-child(odd), .about-story {
   color: var(--brand);
@@ -292,7 +289,7 @@ body {
 }
 .about-banner a {
   display: inline-block;
-  color: #ffaf5e;
+  color: inherit;
   font-size: 2rem;
 }
 .about-features {
@@ -406,7 +403,7 @@ body {
   box-shadow: var(--shadow);
 }
 .auth-panel > button:not(:disabled):hover {
-  background: var(--brand);
+  background: #ffc180;
 }
 .auth-panel > p:last-child {
   text-align: center;
@@ -656,8 +653,8 @@ body {
   background: rgb(22 15 10 / 75%);
   color: #fff;
 }
-.card-save[aria-pressed=true] {
-  color: #ffae59;
+.card-save[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--brand-accent);
 }
 
 .recipe-detail {
@@ -860,7 +857,7 @@ body {
   place-items: center;
   border-radius: 50%;
   background: #fff;
-  color: #372a22;
+  color: var(--ink);
   font-size: 2.4rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -995,6 +992,7 @@ body {
   font-weight: 600;
   cursor: pointer;
   margin-top: 16px;
+
 }
 
 #resend:hover {
